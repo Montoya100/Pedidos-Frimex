@@ -92,6 +92,7 @@ def obtener_estado_global():
         "tickets_completados_items": set(), 
         "titulos_personalizados_tickets": {},
         "dias_entrega_tickets": {},
+        "tipos_entrega_tickets": {},
         "hora_corte_utc": datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0),
         "candado_corte_activo": False,
         "respaldo": None,
@@ -102,6 +103,8 @@ def obtener_estado_global():
     }
 
 estado_global = obtener_estado_global()
+if "tipos_entrega_tickets" not in estado_global:
+    estado_global["tipos_entrega_tickets"] = {}
 
 if "vista_local" not in st.session_state:
     st.session_state.vista_local = "TABLERO"
@@ -143,6 +146,7 @@ def borrar_todo():
         "tickets_completados_items": estado_global["tickets_completados_items"].copy(),
         "titulos_personalizados_tickets": estado_global["titulos_personalizados_tickets"].copy(),
         "dias_entrega_tickets": estado_global["dias_entrega_tickets"].copy(),
+        "tipos_entrega_tickets": estado_global["tipos_entrega_tickets"].copy(),
         "hora_corte_utc": estado_global["hora_corte_utc"],
         "candado_corte_activo": estado_global.get("candado_corte_activo", False),
         "tiempos_creacion_manual": estado_global["tiempos_creacion_manual"].copy(),
@@ -158,6 +162,7 @@ def borrar_todo():
     estado_global["tickets_completados_items"].clear()
     estado_global["titulos_personalizados_tickets"].clear()
     estado_global["dias_entrega_tickets"].clear()
+    estado_global["tipos_entrega_tickets"].clear()
     estado_global["notas_tablero"].clear()
     estado_global["tiempos_creacion_manual"].clear()
     estado_global["cantidades_previas_productos"].clear()
@@ -182,6 +187,7 @@ def restaurar_estado():
         estado_global["tickets_completados_items"] = estado_global["respaldo"]["tickets_completados_items"].copy()
         estado_global["titulos_personalizados_tickets"] = estado_global["respaldo"]["titulos_personalizados_tickets"].copy()
         estado_global["dias_entrega_tickets"] = estado_global["respaldo"].get("dias_entrega_tickets", {}).copy()
+        estado_global["tipos_entrega_tickets"] = estado_global["respaldo"].get("tipos_entrega_tickets", {}).copy()
         estado_global["hora_corte_utc"] = estado_global["respaldo"]["hora_corte_utc"]
         estado_global["candado_corte_activo"] = estado_global["respaldo"].get("candado_corte_activo", False)
         estado_global["tiempos_creacion_manual"] = estado_global["respaldo"]["tiempos_creacion_manual"].copy()
@@ -218,6 +224,11 @@ def asignar_dia_ticket_callback(ticket_id):
         estado_global["dias_entrega_tickets"][ticket_id] = dia_elegido
     else:
         estado_global["dias_entrega_tickets"].pop(ticket_id, None)
+    disparar_sync()
+
+def asignar_tipo_entrega_callback(ticket_id):
+    tipo_elegido = st.session_state.get(f"select_tipo_entrega_{ticket_id}", "A DOMICILIO")
+    estado_global["tipos_entrega_tickets"][ticket_id] = tipo_elegido
     disparar_sync()
 
 def alternar_urgente(producto):
@@ -588,7 +599,7 @@ st.markdown("""
         border-color: #60a5fa !important;
     }
 
-    /* Alineación exacta y botones más grandes y legibles en Gestión de Tickets */
+    /* Tarjetas de artículos grandes y cómodas al tacto en Gestión de Tickets */
     div.element-container:has(.espejo-anchor-hidden) {
         display: none !important;
         margin: 0 !important;
@@ -600,45 +611,51 @@ st.markdown("""
         flex-direction: row !important;
         flex-wrap: nowrap !important;
         align-items: stretch !important;
-        margin-bottom: 7px !important;
-        gap: 0.35rem !important;
+        margin-bottom: 10px !important;
+        gap: 0.45rem !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child {
-        width: 75% !important;
-        flex: 1 1 75% !important;
+        width: 74% !important;
+        flex: 1 1 74% !important;
         margin-bottom: 0 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child {
-        width: 25% !important;
-        flex: 0 0 25% !important;
+        width: 26% !important;
+        flex: 0 0 26% !important;
         margin-bottom: 0 !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child div[data-testid="stButton"],
+    div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child div[data-testid="stButton"] {
+        height: 100% !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button {
         height: auto !important;
-        min-height: 46px !important;
-        padding: 8px 12px !important;
-        border-radius: 9px !important;
+        min-height: 60px !important;
+        padding: 13px 15px !important;
+        border-radius: 11px !important;
         justify-content: flex-start !important;
         text-align: left !important;
         white-space: normal !important;
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35) !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button p {
-        font-size: 14.5px !important;
+        font-size: 16px !important;
         font-weight: 900 !important;
-        line-height: 1.25 !important;
-        letter-spacing: 0.3px !important;
+        line-height: 1.3 !important;
+        letter-spacing: 0.35px !important;
         white-space: normal !important;
         justify-content: flex-start !important;
         text-align: left !important;
+        width: 100% !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button {
         height: 100% !important;
-        min-height: 46px !important;
-        padding: 8px 6px !important;
-        border-radius: 9px !important;
+        min-height: 60px !important;
+        padding: 10px 8px !important;
+        border-radius: 11px !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button p {
-        font-size: 12px !important;
+        font-size: 12.5px !important;
         font-weight: 900 !important;
     }
 
@@ -655,14 +672,14 @@ st.markdown("""
         .card-master-container { min-height: 60px !important; padding: 8px 10px !important; border-radius: 10px !important; }
 
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button {
-            min-height: 50px !important;
-            padding: 10px 12px !important;
+            min-height: 66px !important;
+            padding: 15px 14px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button p {
-            font-size: 15px !important;
+            font-size: 16.5px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button {
-            min-height: 50px !important;
+            min-height: 66px !important;
         }
     }
     </style>
@@ -706,7 +723,6 @@ def obtener_recibos_hoy():
     created_at_min = corte_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
     recibos_crudos = obtener_recibos_hoy_cached(created_at_min)
 
-    # Candado estricto: filtrar cualquier recibo cuya fecha sea anterior al corte
     recibos_filtrados = []
     for recibo in recibos_crudos:
         dt_recibo = parsear_fecha_recibo_utc(recibo)
@@ -802,12 +818,7 @@ def renderizar_aplicacion():
     candado_html = ""
     if estado_global.get("candado_corte_activo"):
         hora_corte_mx = estado_global["hora_corte_utc"].astimezone(tz_mexico).strftime("%I:%M %p")
-        candado_html = f'''
-            <span class="candado-badge-inline" title="Candado activo: solo recibe pedidos posteriores a esta hora">
-                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                DESDE {hora_corte_mx}
-            </span>
-        '''
+        candado_html = f'<span class="candado-badge-inline" title="Candado activo: solo recibe pedidos posteriores a esta hora"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> DESDE {hora_corte_mx}</span>'
 
     for prod, cant_total in conteo_productos.items():
         if prod in estado_global["completados"] and prod not in infinitos_activos:
@@ -843,30 +854,10 @@ def renderizar_aplicacion():
     col_hdr_left, col_hdr_mid, col_hdr_right = st.columns([0.45, 0.20, 0.35])
     
     with col_hdr_left:
-        st.markdown(f"""
-            <div class="header-logo-container">
-                <div class="header-left-group">
-                    <img src="{LOGO_URL}" class="header-logo-img" alt="Logo Mostacho">
-                    <div>
-                        <h1 class="header-title">Tablero de Producción</h1>
-                        <div class="sub-brand-line">
-                            <span>MOSTACHO BOTANAS</span>
-                            <span class="sync-text-inline">| SYNC: {hora_sync_loyverse}</span>
-                            {candado_html}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        """, unsafe_allow_html=True)
+        st.markdown(f'<div class="header-logo-container"><div class="header-left-group"><img src="{LOGO_URL}" class="header-logo-img" alt="Logo Mostacho"><div><h1 class="header-title">Tablero de Producción</h1><div class="sub-brand-line"><span>MOSTACHO BOTANAS</span><span class="sync-text-inline">| SYNC: {hora_sync_loyverse}</span>{candado_html}</div></div></div></div>', unsafe_allow_html=True)
 
     with col_hdr_mid:
-        st.markdown(f"""
-            <div class="ocultar-en-movil" style="display: flex; align-items: center; justify-content: center; height: 100%;">
-                <div class="header-clock-large" title="Hora local de México">
-                    <span>{hora_mexico_12h}</span>
-                </div>
-            </div>
-        """, unsafe_allow_html=True)
+        st.markdown(f'<div class="ocultar-en-movil" style="display: flex; align-items: center; justify-content: center; height: 100%;"><div class="header-clock-large" title="Hora local de México"><span>{hora_mexico_12h}</span></div></div>', unsafe_allow_html=True)
 
     with col_hdr_right:
         c_nav1, c_nav2, c_nav3 = st.columns(3)
@@ -924,7 +915,7 @@ def renderizar_aplicacion():
     # ==========================================
     if st.session_state.vista_local == "TICKETS":
         st.markdown("### GESTIÓN DE TICKETS")
-        st.markdown("<p style='color: #9ca3af; font-size: 11px;'>Control independiente de los pedidos, días de entrega y estado sincronizado con el tablero.</p>", unsafe_allow_html=True)
+        st.markdown("<p style='color: #9ca3af; font-size: 11px;'>Control independiente de los pedidos, días de entrega, modalidad y estado sincronizado con el tablero.</p>", unsafe_allow_html=True)
         
         if recibos:
             dias_activos = estado_global.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"])
@@ -1018,6 +1009,18 @@ def renderizar_aplicacion():
                     badge_dia_html = '<span style="background: #1f2937; color: #9ca3af; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 800;">SIN DÍA ASIGNADO</span>'
                     borde_tarjeta = "1px solid rgba(255,255,255,0.1)"
 
+                tipo_entrega = estado_global["tipos_entrega_tickets"].get(ticket_id, "A DOMICILIO")
+                if tipo_entrega == "ENTREGA LOCAL":
+                    color_icono_pedido = "#34c759"
+                    bg_icono_pedido = "rgba(52, 199, 89, 0.14)"
+                    icono_svg_pedido = f'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
+                    badge_modalidad_html = '<span style="background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.5); padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.5px;">RECOGE EN LOCAL</span>'
+                else:
+                    color_icono_pedido = "#34c759" if completado else "#38bdf8"
+                    bg_icono_pedido = "rgba(52, 199, 89, 0.14)" if completado else "rgba(56, 189, 248, 0.14)"
+                    icono_svg_pedido = f'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+                    badge_modalidad_html = '<span style="background: rgba(2, 132, 199, 0.22); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.5); padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.5px;">ENVÍO A DOMICILIO</span>'
+
                 try:
                     dt_ticket = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
                     hora_ticket = dt_ticket.astimezone(tz_mexico).strftime("%I:%M:%S %p")
@@ -1026,42 +1029,21 @@ def renderizar_aplicacion():
 
                 line_items = recibo.get("line_items", [])
                 bg_color = "#111827" if not completado else "#0d1b16"
-                color_icono_pedido = "#34c759" if completado else "#38bdf8"
                 
                 with st.container():
-                    st.markdown(f"""
-                        <div style="background: {bg_color}; border: {borde_tarjeta}; border-radius: 10px; padding: 12px; margin-bottom: 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.4);">
-                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px;">
-                                <div style="display: flex; align-items: center; gap: 10px;">
-                                    <div style="width: 36px; height: 36px; border-radius: 9px; background: rgba(56, 189, 248, 0.12); border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <circle cx="9" cy="21" r="1"></circle>
-                                            <circle cx="20" cy="21" r="1"></circle>
-                                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <div style="font-weight: 900; color: {'#34c759' if completado else '#ffffff'}; font-size: 15px; letter-spacing: 0.5px; text-transform: uppercase;">{titulo_principal}</div>
-                                        <div style="font-weight: 700; color: #38bdf8; font-size: 10px; margin-top: 2px;">{sub_detalle}</div>
-                                    </div>
-                                </div>
-                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                    {badge_dia_html}
-                                    <span style="font-size: 10px; color: #9ca3af; font-weight: 700; background: #1a2234; padding: 3px 6px; border-radius: 6px;">{hora_ticket}</span>
-                                </div>
-                            </div>
-                        </div>
-                    """, unsafe_allow_html=True)
+                    st.markdown(f'<div style="background: {bg_color}; border: {borde_tarjeta}; border-radius: 10px; padding: 12px; margin-bottom: 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.4);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;"><div style="display: flex; align-items: center; gap: 10px;"><div style="width: 40px; height: 40px; border-radius: 10px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 15.5px; letter-spacing: 0.5px; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #38bdf8; font-size: 10px; margin-top: 2px;">{sub_detalle}</div></div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_modalidad_html}{badge_dia_html}<span style="font-size: 10px; color: #9ca3af; font-weight: 700; background: #1a2234; padding: 3px 6px; border-radius: 6px;">{hora_ticket}</span></div></div></div>', unsafe_allow_html=True)
 
                     opciones_dias = ["SIN ASIGNAR"] + dias_activos
                     if dia_asignado and dia_asignado not in opciones_dias:
                         opciones_dias.append(dia_asignado)
                     idx_dia = opciones_dias.index(dia_asignado) if dia_asignado in opciones_dias else 0
+
+                    opciones_modalidad = ["A DOMICILIO", "ENTREGA LOCAL"]
+                    idx_mod = opciones_modalidad.index(tipo_entrega) if tipo_entrega in opciones_modalidad else 0
                     
-                    col_dia1, col_dia2 = st.columns([0.45, 0.55])
-                    with col_dia1:
-                        st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; padding-top: 6px;'>ASIGNAR DÍA DE ENTREGA:</div>", unsafe_allow_html=True)
-                    with col_dia2:
+                    col_cfg1, col_cfg2 = st.columns(2)
+                    with col_cfg1:
+                        st.markdown("<div style='font-size: 10px; font-weight: 800; color: #9ca3af; margin-bottom: 2px;'>DÍA DE ENTREGA:</div>", unsafe_allow_html=True)
                         st.selectbox(
                             f"Día entrega {ticket_id}",
                             options=opciones_dias,
@@ -1069,6 +1051,17 @@ def renderizar_aplicacion():
                             key=f"select_dia_ticket_{ticket_id}",
                             label_visibility="collapsed",
                             on_change=asignar_dia_ticket_callback,
+                            args=(ticket_id,)
+                        )
+                    with col_cfg2:
+                        st.markdown("<div style='font-size: 10px; font-weight: 800; color: #9ca3af; margin-bottom: 2px;'>MODALIDAD DE ENTREGA:</div>", unsafe_allow_html=True)
+                        st.selectbox(
+                            f"Modalidad entrega {ticket_id}",
+                            options=opciones_modalidad,
+                            index=idx_mod,
+                            key=f"select_tipo_entrega_{ticket_id}",
+                            label_visibility="collapsed",
+                            on_change=asignar_tipo_entrega_callback,
                             args=(ticket_id,)
                         )
 
@@ -1136,21 +1129,11 @@ def renderizar_aplicacion():
                             bg_btn = "#dc2626"
                             border_btn = "1px solid rgba(239, 68, 68, 0.6)"
 
-                        col_t1, col_t2 = st.columns([0.76, 0.24], vertical_alignment="center")
+                        col_t1, col_t2 = st.columns([0.74, 0.26], vertical_alignment="center")
                         
                         with col_t1:
                             anchor_cls = f"espejo-btn-{ticket_id}-{idx_item}"
-                            st.markdown(f"""
-                                <style>
-                                div.element-container:has(.{anchor_cls}) + div.element-container button {{
-                                    background-color: {bg_btn} !important;
-                                    background: {bg_btn} !important;
-                                    border: {border_btn} !important;
-                                    color: #ffffff !important;
-                                }}
-                                </style>
-                                <div class="espejo-anchor-hidden {anchor_cls}"></div>
-                            """, unsafe_allow_html=True)
+                            st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 62px !important; padding: 14px 16px !important; }}</style><div class="espejo-anchor-hidden {anchor_cls}"></div>', unsafe_allow_html=True)
 
                             if st.button(btn_text, key=f"btn_toggle_item_{item_key_uid}", use_container_width=True):
                                 if esta_listo:
