@@ -418,7 +418,7 @@ st.markdown("""
         justify-content: center;
     }
 
-    .celebracion-tickets-mely {
+    .celebracion-tickets-melissa {
         background: linear-gradient(160deg, #0f2922 0%, #111827 55%, #0b0f19 100%);
         border: 1.5px solid rgba(52, 211, 153, 0.45);
         border-radius: 18px;
@@ -1019,18 +1019,22 @@ def renderizar_aplicacion():
                     if not listo_chk:
                         total_tickets_pendientes_global += 1
 
+            # Si llegan tickets nuevos o vuelve a haber pendientes, reactivar el disparador de celebración
+            if total_tickets_pendientes_global > 0 and estado_global.get("descartar_celebracion_tickets", False):
+                estado_global["descartar_celebracion_tickets"] = False
+
             todos_tickets_terminados = (total_tickets_con_items > 0 and total_tickets_pendientes_global == 0)
 
             if todos_tickets_terminados and not estado_global.get("descartar_celebracion_tickets", False):
-                st.markdown(f"""
-                    <div class="celebracion-tickets-mely">
+                st.markdown("""
+                    <div class="celebracion-tickets-melissa">
                         <div style="width: 58px; height: 58px; border-radius: 16px; background: rgba(52, 211, 153, 0.16); border: 2px solid #34d399; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; box-shadow: 0 0 18px rgba(52, 211, 153, 0.35);">
                             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
                             </svg>
                         </div>
-                        <h2 style="color: #34d399; font-weight: 900; font-size: 22px; letter-spacing: 0.6px; text-transform: uppercase; margin: 0 0 8px 0;">¡MUCHAS FELICIDADES, MELY!</h2>
+                        <h2 style="color: #34d399; font-weight: 900; font-size: 22px; letter-spacing: 0.6px; text-transform: uppercase; margin: 0 0 8px 0;">¡MUCHAS FELICIDADES, MELISSA!</h2>
                         <p style="color: #f1f5f9; font-weight: 800; font-size: 15px; line-height: 1.45; max-width: 540px; margin: 0 0 8px 0;">
                             Los pedidos de hoy han quedado completados al 100%.
                         </p>
@@ -1040,7 +1044,7 @@ def renderizar_aplicacion():
                     </div>
                 """, unsafe_allow_html=True)
 
-                if st.button("REVISAR TICKETS", use_container_width=True, type="primary", key="btn_cerrar_celebracion_mely"):
+                if st.button("REVISAR TICKETS", use_container_width=True, type="primary", key="btn_cerrar_celebracion_melissa"):
                     estado_global["descartar_celebracion_tickets"] = True
                     disparar_sync()
                     st.rerun()
@@ -1208,7 +1212,7 @@ def renderizar_aplicacion():
                                 nuevo_nombre_ticket = st.text_input(
                                     "Nombre o alias del cliente:",
                                     value=titulo_custom if titulo_custom else (customer_name if customer_name else ""),
-                                    placeholder="Ej. YELY",
+                                    placeholder="Ej. MOSTACHO",
                                     key=f"input_alias_{ticket_id}"
                                 )
                                 nueva_nota_cliente = st.text_input(
@@ -1250,19 +1254,17 @@ def renderizar_aplicacion():
                             cant_num = int(cantidad) if float(cantidad).is_integer() else cantidad
                             item_key_uid = f"{ticket_id}_{idx_item}_{nombre_completo}"
                             
+                            # Independiente del estado del tablero: solo depende de si lo marcaron en Tickets
                             esta_listo = item_key_uid in estado_global["tickets_completados_items"]
                             es_urgente_prod = nombre_completo in estado_global["urgentes_activos"]
-                            terminado_en_tablero = nombre_completo in estado_global["completados"]
                             colab_asignado_tablero = estado_global["asignaciones_productos"].get(nombre_completo)
                             tiempo_creacion = estado_global["tiempos_creacion_manual"].get(nombre_completo, 0)
-                            es_nuevo_azul = (ahora_epoch - tiempo_creacion < 30) and not terminado_en_tablero
+                            es_nuevo_azul = (ahora_epoch - tiempo_creacion < 30) and not esta_listo
 
                             sufijo_colab = f" · {colab_asignado_tablero}" if colab_asignado_tablero else ""
                             btn_text = f"{cant_num}X {nombre_completo}{sufijo_colab}"
 
-                            item_marcado_verde = esta_listo or terminado_en_tablero
-
-                            if item_marcado_verde:
+                            if esta_listo:
                                 bg_btn = "#047857"
                                 border_btn = "1.5px solid #34d399"
                                 estilo_tachado_css = "text-decoration: line-through !important; text-decoration-thickness: 2.5px !important; text-decoration-color: rgba(255, 255, 255, 0.9) !important; opacity: 0.85 !important;"
