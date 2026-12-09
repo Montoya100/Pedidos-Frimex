@@ -227,8 +227,27 @@ def asignar_dia_ticket_callback(ticket_id):
     disparar_sync()
 
 def asignar_tipo_entrega_callback(ticket_id):
-    tipo_elegido = st.session_state.get(f"select_tipo_entrega_{ticket_id}", "A DOMICILIO")
+    tipo_elegido = st.session_state.get(f"select_tipo_entrega_{ticket_id}", "PEDIDO EN RUTA")
     estado_global["tipos_entrega_tickets"][ticket_id] = tipo_elegido
+    disparar_sync()
+
+def toggle_dia_activo_callback(dia_nombre):
+    marcado = st.session_state.get(f"chk_dia_activo_{dia_nombre}", False)
+    actuales = list(estado_global.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]))
+    if marcado:
+        if dia_nombre not in actuales:
+            actuales.append(dia_nombre)
+    else:
+        if len(actuales) <= 1 and dia_nombre in actuales:
+            st.session_state[f"chk_dia_activo_{dia_nombre}"] = True
+            st.toast("Debes mantener al menos un día activo")
+            return
+        if dia_nombre in actuales:
+            actuales.remove(dia_nombre)
+    ordenados = [d for d in TODOS_LOS_DIAS_SEMANA if d in actuales]
+    estado_global["dias_entrega_activos"] = ordenados
+    config_guardada["dias_entrega_activos"] = ordenados
+    guardar_configuracion_sistema(config_guardada)
     disparar_sync()
 
 def alternar_urgente(producto):
@@ -289,10 +308,10 @@ st.markdown("""
         color: #ffffff !important;
         border: 1px solid rgba(255, 255, 255, 0.25) !important;
         border-radius: 7px !important;
-        min-height: 30px !important;
-        height: 30px !important;
-        padding-left: 6px !important;
-        padding-right: 2px !important;
+        min-height: 34px !important;
+        height: 34px !important;
+        padding-left: 8px !important;
+        padding-right: 4px !important;
         box-shadow: 0 2px 4px rgba(0,0,0,0.25) !important;
         display: flex !important;
         align-items: center !important;
@@ -304,7 +323,7 @@ st.markdown("""
     div[data-baseweb="select"] span,
     div[data-baseweb="select"] div[value] {
         color: #ffffff !important;
-        font-size: 11px !important;
+        font-size: 11.5px !important;
         font-weight: 800 !important;
         letter-spacing: 0.2px !important;
         white-space: nowrap !important;
@@ -326,7 +345,7 @@ st.markdown("""
     li[role="option"] {
         background-color: #121827 !important;
         color: #ffffff !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
         font-weight: 700 !important;
     }
     li[role="option"]:hover {
@@ -599,7 +618,29 @@ st.markdown("""
         border-color: #60a5fa !important;
     }
 
-    /* Tarjetas de artículos grandes y cómodas al tacto en Gestión de Tickets */
+    /* Botón de Popover unificado por ticket */
+    div[data-testid="stPopover"] {
+        margin-bottom: 10px !important;
+    }
+    div[data-testid="stPopover"] > button {
+        background: linear-gradient(135deg, #162033 0%, #0f172a 100%) !important;
+        color: #e2e8f0 !important;
+        border: 1px solid rgba(56, 189, 248, 0.38) !important;
+        border-radius: 9px !important;
+        min-height: 38px !important;
+        height: 38px !important;
+        font-weight: 900 !important;
+        font-size: 12px !important;
+        letter-spacing: 0.5px !important;
+        width: 100% !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+    }
+    div[data-testid="stPopover"] > button:hover {
+        border-color: #38bdf8 !important;
+        color: #ffffff !important;
+    }
+
+    /* Tarjetas de artículos y botones URGENTE/NORMAL grandes y simétricos en Gestión de Tickets */
     div.element-container:has(.espejo-anchor-hidden) {
         display: none !important;
         margin: 0 !important;
@@ -612,34 +653,39 @@ st.markdown("""
         flex-wrap: nowrap !important;
         align-items: stretch !important;
         margin-bottom: 10px !important;
-        gap: 0.45rem !important;
+        gap: 0.5rem !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child {
-        width: 74% !important;
-        flex: 1 1 74% !important;
+        width: 73% !important;
+        flex: 1 1 73% !important;
         margin-bottom: 0 !important;
+        display: flex !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child {
-        width: 26% !important;
-        flex: 0 0 26% !important;
+        width: 27% !important;
+        flex: 0 0 27% !important;
         margin-bottom: 0 !important;
+        display: flex !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child div[data-testid="stButton"],
-    div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child div[data-testid="stButton"] {
+    div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"] > div[data-testid="stVerticalBlock"],
+    div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) div.element-container,
+    div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) div[data-testid="stButton"] {
+        width: 100% !important;
         height: 100% !important;
+        display: flex !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button {
-        height: auto !important;
-        min-height: 60px !important;
-        padding: 13px 15px !important;
-        border-radius: 11px !important;
+        height: 100% !important;
+        min-height: 70px !important;
+        padding: 15px 18px !important;
+        border-radius: 12px !important;
         justify-content: flex-start !important;
         text-align: left !important;
         white-space: normal !important;
-        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35) !important;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35) !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button p {
-        font-size: 16px !important;
+        font-size: 18px !important;
         font-weight: 900 !important;
         line-height: 1.3 !important;
         letter-spacing: 0.35px !important;
@@ -650,13 +696,15 @@ st.markdown("""
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button {
         height: 100% !important;
-        min-height: 60px !important;
-        padding: 10px 8px !important;
-        border-radius: 11px !important;
+        min-height: 70px !important;
+        padding: 14px 10px !important;
+        border-radius: 12px !important;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35) !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button p {
-        font-size: 12.5px !important;
+        font-size: 14px !important;
         font-weight: 900 !important;
+        letter-spacing: 0.5px !important;
     }
 
     @media (max-width: 768px) {
@@ -672,14 +720,18 @@ st.markdown("""
         .card-master-container { min-height: 60px !important; padding: 8px 10px !important; border-radius: 10px !important; }
 
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button {
-            min-height: 66px !important;
-            padding: 15px 14px !important;
+            min-height: 74px !important;
+            padding: 16px 14px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button p {
-            font-size: 16.5px !important;
+            font-size: 18.5px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button {
-            min-height: 66px !important;
+            min-height: 74px !important;
+            padding: 16px 8px !important;
+        }
+        div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button p {
+            font-size: 13.5px !important;
         }
     }
     </style>
@@ -926,17 +978,10 @@ def renderizar_aplicacion():
                 total_d = sum(1 for d in dias_asignados.values() if d == d_act)
                 bg_d, _ = ESTILOS_DIAS.get(d_act, ("#0284c7", "#38bdf8"))
                 badges_conteo_dias.append(
-                    f'<span style="background: {bg_d}; color: #ffffff; padding: 2px 8px; border-radius: 6px; font-size: 10px; font-weight: 900;">{d_act}: {total_d}</span>'
+                    f'<span style="background: {bg_d}; color: #ffffff; padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 900;">{d_act}: {total_d}</span>'
                 )
 
-            st.markdown(f"""
-                <div style="background: #121827; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                    <span style="font-size: 11px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">PROGRAMACIÓN DE ENTREGAS:</span>
-                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                        {''.join(badges_conteo_dias)}
-                    </div>
-                </div>
-            """, unsafe_allow_html=True)
+            st.markdown(f'<div style="background: #121827; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;"><span style="font-size: 11px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">PROGRAMACIÓN DE ENTREGAS:</span><div style="display: flex; gap: 6px; flex-wrap: wrap;">{"".join(badges_conteo_dias)}</div></div>', unsafe_allow_html=True)
 
             opciones_filtro = ["TODOS LOS TICKETS"] + dias_activos + ["SIN ASIGNAR"]
             filtro_dia_vista = st.selectbox(
@@ -995,55 +1040,63 @@ def renderizar_aplicacion():
                 
                 titulo_custom = estado_global["titulos_personalizados_tickets"].get(ticket_id)
                 titulo_principal = titulo_custom if titulo_custom else (customer_name.upper() if customer_name else f"TICKET {receipt_number}")
-                sub_detalle = f"TICKET {receipt_number} {f'| CLIENTE: {customer_name.upper()}' if customer_name else '| VENTA GENERAL'}"
+                sub_detalle = f"TICKET #{receipt_number} {f'· CLIENTE: {customer_name.upper()}' if customer_name else '· VENTA GENERAL'}"
                 
                 dia_asignado = estado_global["dias_entrega_tickets"].get(ticket_id)
                 if dia_asignado in ESTILOS_DIAS:
                     bg_dia, border_dia = ESTILOS_DIAS[dia_asignado]
-                    badge_dia_html = f'<span style="background: {bg_dia}; color: #ffffff; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.5px; border: 1px solid {border_dia};">ENTREGA: {dia_asignado}</span>'
-                    borde_tarjeta = f"2px solid {bg_dia}"
+                    acento_lateral = bg_dia
+                    badge_dia_html = f'<span style="background: {bg_dia}; color: #ffffff; padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px; border: 1px solid {border_dia}; box-shadow: 0 2px 6px rgba(0,0,0,0.3);">{dia_asignado}</span>'
+                    borde_tarjeta = f"1.5px solid {bg_dia}"
                 elif dia_asignado:
-                    badge_dia_html = f'<span style="background: #0284c7; color: #ffffff; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.5px; border: 1px solid #38bdf8;">ENTREGA: {dia_asignado}</span>'
-                    borde_tarjeta = "2px solid #0284c7"
+                    acento_lateral = "#0284c7"
+                    badge_dia_html = f'<span style="background: #0284c7; color: #ffffff; padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px; border: 1px solid #38bdf8;">{dia_asignado}</span>'
+                    borde_tarjeta = "1.5px solid #0284c7"
                 else:
-                    badge_dia_html = '<span style="background: #1f2937; color: #9ca3af; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 800;">SIN DÍA ASIGNADO</span>'
-                    borde_tarjeta = "1px solid rgba(255,255,255,0.1)"
+                    acento_lateral = "#34c759" if completado else "#38bdf8"
+                    badge_dia_html = '<span style="background: rgba(255,255,255,0.06); color: #9ca3af; padding: 4px 10px; border-radius: 7px; font-size: 10px; font-weight: 800; border: 1px solid rgba(255,255,255,0.1);">SIN DÍA</span>'
+                    borde_tarjeta = "1px solid rgba(255,255,255,0.12)"
 
-                tipo_entrega = estado_global["tipos_entrega_tickets"].get(ticket_id, "A DOMICILIO")
-                if tipo_entrega == "ENTREGA LOCAL":
+                tipo_entrega_raw = estado_global["tipos_entrega_tickets"].get(ticket_id, "PEDIDO EN RUTA")
+                if tipo_entrega_raw in ("ENTREGA LOCAL", "PASAR A RECOGER"):
+                    tipo_entrega = "PASAR A RECOGER"
                     color_icono_pedido = "#34c759"
-                    bg_icono_pedido = "rgba(52, 199, 89, 0.14)"
-                    icono_svg_pedido = f'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
-                    badge_modalidad_html = '<span style="background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.5); padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.5px;">RECOGE EN LOCAL</span>'
+                    bg_icono_pedido = "linear-gradient(135deg, rgba(52, 199, 89, 0.22) 0%, rgba(16, 185, 129, 0.08) 100%)"
+                    icono_svg_pedido = f'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
+                    badge_modalidad_html = '<span style="background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.45); padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px;">PASAR A RECOGER</span>'
                 else:
+                    tipo_entrega = "PEDIDO EN RUTA"
                     color_icono_pedido = "#34c759" if completado else "#38bdf8"
-                    bg_icono_pedido = "rgba(52, 199, 89, 0.14)" if completado else "rgba(56, 189, 248, 0.14)"
-                    icono_svg_pedido = f'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
-                    badge_modalidad_html = '<span style="background: rgba(2, 132, 199, 0.22); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.5); padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.5px;">ENVÍO A DOMICILIO</span>'
+                    bg_icono_pedido = "linear-gradient(135deg, rgba(52, 199, 89, 0.22) 0%, rgba(16, 185, 129, 0.08) 100%)" if completado else "linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(2, 132, 199, 0.08) 100%)"
+                    icono_svg_pedido = f'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+                    badge_modalidad_html = '<span style="background: rgba(2, 132, 199, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px;">PEDIDO EN RUTA</span>'
 
                 try:
                     dt_ticket = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
-                    hora_ticket = dt_ticket.astimezone(tz_mexico).strftime("%I:%M:%S %p")
+                    hora_ticket = dt_ticket.astimezone(tz_mexico).strftime("%I:%M %p")
                 except Exception:
                     hora_ticket = "---"
 
                 line_items = recibo.get("line_items", [])
-                bg_color = "#111827" if not completado else "#0d1b16"
+                bg_card = "linear-gradient(135deg, #162033 0%, #0f172a 100%)" if not completado else "linear-gradient(135deg, #0d241c 0%, #091511 100%)"
                 
                 with st.container():
-                    st.markdown(f'<div style="background: {bg_color}; border: {borde_tarjeta}; border-radius: 10px; padding: 12px; margin-bottom: 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.4);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;"><div style="display: flex; align-items: center; gap: 10px;"><div style="width: 40px; height: 40px; border-radius: 10px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 15.5px; letter-spacing: 0.5px; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #38bdf8; font-size: 10px; margin-top: 2px;">{sub_detalle}</div></div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_modalidad_html}{badge_dia_html}<span style="font-size: 10px; color: #9ca3af; font-weight: 700; background: #1a2234; padding: 3px 6px; border-radius: 6px;">{hora_ticket}</span></div></div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div style="background: {bg_card}; border: {borde_tarjeta}; border-left: 5px solid {acento_lateral}; border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 46px; height: 46px; border-radius: 12px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 17.5px; letter-spacing: 0.5px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #94a3b8; font-size: 11px; margin-top: 3px; letter-spacing: 0.3px;">{sub_detalle} · <span style="color: #cbd5e1;">{hora_ticket}</span></div></div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_modalidad_html}{badge_dia_html}</div></div></div>', unsafe_allow_html=True)
+
+                    if note_recibo:
+                        st.markdown(f"<div style='background: rgba(251, 191, 36, 0.1); border-left: 3px solid #fbbf24; padding: 6px 10px; border-radius: 6px; font-style: italic; color: #fbbf24; font-size: 12px; margin-bottom: 8px;'>Comentario: \"{note_recibo}\"</div>", unsafe_allow_html=True)
 
                     opciones_dias = ["SIN ASIGNAR"] + dias_activos
                     if dia_asignado and dia_asignado not in opciones_dias:
                         opciones_dias.append(dia_asignado)
                     idx_dia = opciones_dias.index(dia_asignado) if dia_asignado in opciones_dias else 0
 
-                    opciones_modalidad = ["A DOMICILIO", "ENTREGA LOCAL"]
+                    opciones_modalidad = ["PEDIDO EN RUTA", "PASAR A RECOGER"]
                     idx_mod = opciones_modalidad.index(tipo_entrega) if tipo_entrega in opciones_modalidad else 0
-                    
-                    col_cfg1, col_cfg2 = st.columns(2)
-                    with col_cfg1:
-                        st.markdown("<div style='font-size: 10px; font-weight: 800; color: #9ca3af; margin-bottom: 2px;'>DÍA DE ENTREGA:</div>", unsafe_allow_html=True)
+
+                    contenedor_opc = st.popover(f"CONFIGURAR PEDIDO · #{receipt_number}", use_container_width=True) if hasattr(st, "popover") else st.expander(f"CONFIGURAR PEDIDO · #{receipt_number}")
+                    with contenedor_opc:
+                        st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-bottom: 3px;'>DÍA DE ENTREGA:</div>", unsafe_allow_html=True)
                         st.selectbox(
                             f"Día entrega {ticket_id}",
                             options=opciones_dias,
@@ -1053,8 +1106,8 @@ def renderizar_aplicacion():
                             on_change=asignar_dia_ticket_callback,
                             args=(ticket_id,)
                         )
-                    with col_cfg2:
-                        st.markdown("<div style='font-size: 10px; font-weight: 800; color: #9ca3af; margin-bottom: 2px;'>MODALIDAD DE ENTREGA:</div>", unsafe_allow_html=True)
+
+                        st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-top: 10px; margin-bottom: 3px;'>MODALIDAD DE ENTREGA:</div>", unsafe_allow_html=True)
                         st.selectbox(
                             f"Modalidad entrega {ticket_id}",
                             options=opciones_modalidad,
@@ -1065,17 +1118,15 @@ def renderizar_aplicacion():
                             args=(ticket_id,)
                         )
 
-                    if note_recibo:
-                        st.markdown(f"<div style='font-style: italic; color: #fbbf24; font-size: 11px; margin-top: 6px; margin-bottom: 8px;'>Comentario: \"{note_recibo}\"</div>", unsafe_allow_html=True)
-
-                    with st.expander(f"Editar alias de ticket #{receipt_number}"):
+                        st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-top: 10px; margin-bottom: 3px;'>ALIAS O NOMBRE DEL CLIENTE:</div>", unsafe_allow_html=True)
                         with st.form(key=f"form_title_{ticket_id}"):
                             nuevo_nombre_ticket = st.text_input(
                                 "Nombre o alias personalizado:",
                                 value=titulo_custom if titulo_custom else (customer_name if customer_name else ""),
-                                key=f"input_alias_{ticket_id}"
+                                key=f"input_alias_{ticket_id}",
+                                label_visibility="collapsed"
                             )
-                            btn_guardar_nombre = st.form_submit_button("GUARDAR", use_container_width=True)
+                            btn_guardar_nombre = st.form_submit_button("GUARDAR ALIAS", use_container_width=True)
 
                             if btn_guardar_nombre:
                                 if nuevo_nombre_ticket.strip():
@@ -1115,7 +1166,7 @@ def renderizar_aplicacion():
 
                         if esta_listo or terminado_en_tablero:
                             bg_btn = "#047857"
-                            border_btn = "1px solid #34d399"
+                            border_btn = "1.5px solid #34d399"
                         elif es_nuevo_azul:
                             bg_btn = "#0077ed"
                             border_btn = "2px solid #ffffff"
@@ -1124,16 +1175,19 @@ def renderizar_aplicacion():
                             border_btn = "2px solid #fbbf24"
                         elif colab_asignado_tablero:
                             bg_btn = "#ea580c"
-                            border_btn = "1px solid rgba(251, 146, 60, 0.9)"
+                            border_btn = "1.5px solid rgba(251, 146, 60, 0.9)"
                         else:
                             bg_btn = "#dc2626"
-                            border_btn = "1px solid rgba(239, 68, 68, 0.6)"
+                            border_btn = "1.5px solid rgba(239, 68, 68, 0.7)"
 
-                        col_t1, col_t2 = st.columns([0.74, 0.26], vertical_alignment="center")
+                        bg_urg_btn = "#b45309" if es_urgente_prod else "#162033"
+                        border_urg_btn = "2px solid #fbbf24" if es_urgente_prod else "1.5px solid rgba(255, 255, 255, 0.25)"
+
+                        col_t1, col_t2 = st.columns([0.73, 0.27], vertical_alignment="center")
                         
                         with col_t1:
                             anchor_cls = f"espejo-btn-{ticket_id}-{idx_item}"
-                            st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 62px !important; padding: 14px 16px !important; }}</style><div class="espejo-anchor-hidden {anchor_cls}"></div>', unsafe_allow_html=True)
+                            st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 70px !important; height: 100% !important; padding: 15px 18px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 18px !important; line-height: 1.3 !important; }}</style><div class="espejo-anchor-hidden {anchor_cls}"></div>', unsafe_allow_html=True)
 
                             if st.button(btn_text, key=f"btn_toggle_item_{item_key_uid}", use_container_width=True):
                                 if esta_listo:
@@ -1144,13 +1198,16 @@ def renderizar_aplicacion():
                                 st.rerun()
 
                         with col_t2:
+                            anchor_urg_cls = f"espejo-urg-{ticket_id}-{idx_item}"
+                            st.markdown(f'<style>div.element-container:has(.{anchor_urg_cls}) + div.element-container button {{ background-color: {bg_urg_btn} !important; background: {bg_urg_btn} !important; border: {border_urg_btn} !important; color: #ffffff !important; min-height: 70px !important; height: 100% !important; padding: 14px 10px !important; }} div.element-container:has(.{anchor_urg_cls}) + div.element-container button p {{ font-size: 14px !important; }}</style><div class="espejo-anchor-hidden {anchor_urg_cls}"></div>', unsafe_allow_html=True)
+
                             urg_label = "🔥 URGENTE" if es_urgente_prod else "NORMAL"
                             if st.button(urg_label, key=f"btn_urg_{item_key_uid}", use_container_width=True):
                                 alternar_urgente(nombre_completo)
                                 st.rerun()
 
                     st.markdown("""
-                        <div style="border-bottom: 3px dashed rgba(56, 189, 248, 0.4); margin: 14px 0 16px 0;"></div>
+                        <div style="border-bottom: 3px dashed rgba(56, 189, 248, 0.4); margin: 16px 0 18px 0;"></div>
                     """, unsafe_allow_html=True)
 
             if tickets_pendientes_lista:
@@ -1243,38 +1300,26 @@ def renderizar_aplicacion():
 
         st.markdown("---")
 
-        # CONFIGURACIÓN DE DÍAS DE ENTREGA DESBLOQUEABLES
+        # CONFIGURACIÓN DE DÍAS DE ENTREGA DESBLOQUEABLES (SIN FORM PARA RESPUESTA INSTANTÁNEA EN TABLET/MÓVIL)
         st.markdown("""
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #ffffff;">DÍAS DE ENTREGA ACTIVOS</h4>
             </div>
+            <p style="color: #9ca3af; font-size: 11px; margin-bottom: 8px;">Marca o desmarca los días que deseas habilitar en Gestión de Tickets (se guardan al instante):</p>
         """, unsafe_allow_html=True)
 
-        with st.form("form_dias_entrega_activos"):
-            dias_actuales = estado_global.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"])
-            cols_dias_chk = st.columns(4)
-            seleccion_dias = {}
-            for idx_d, dia_nombre in enumerate(TODOS_LOS_DIAS_SEMANA):
-                with cols_dias_chk[idx_d % 4]:
-                    seleccion_dias[dia_nombre] = st.checkbox(
-                        dia_nombre,
-                        value=(dia_nombre in dias_actuales),
-                        key=f"chk_dia_activo_{dia_nombre}"
-                    )
-
-            btn_guardar_dias = st.form_submit_button("Guardar Días Activos", use_container_width=True)
-            if btn_guardar_dias:
-                nuevos_dias = [d for d in TODOS_LOS_DIAS_SEMANA if seleccion_dias.get(d)]
-                if not nuevos_dias:
-                    st.toast("Debes mantener al menos un día activo")
-                else:
-                    estado_global["dias_entrega_activos"] = nuevos_dias
-                    config_guardada["dias_entrega_activos"] = nuevos_dias
-                    guardar_configuracion_sistema(config_guardada)
-                    disparar_sync()
-                    st.toast("Días de entrega actualizados")
-                    st.rerun()
+        dias_actuales = estado_global.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"])
+        cols_dias_chk = st.columns(4)
+        for idx_d, dia_nombre in enumerate(TODOS_LOS_DIAS_SEMANA):
+            with cols_dias_chk[idx_d % 4]:
+                st.checkbox(
+                    dia_nombre,
+                    value=(dia_nombre in dias_actuales),
+                    key=f"chk_dia_activo_{dia_nombre}",
+                    on_change=toggle_dia_activo_callback,
+                    args=(dia_nombre,)
+                )
 
         st.markdown("---")
 
