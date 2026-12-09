@@ -91,12 +91,14 @@ def obtener_estado_global():
         "urgentes_activos": set(),    
         "tickets_completados_items": set(), 
         "titulos_personalizados_tickets": {},
+        "notas_personalizadas_tickets": {},
         "dias_entrega_tickets": {},
         "tipos_entrega_tickets": {},
         "hora_corte_utc": datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0),
         "candado_corte_activo": False,
         "respaldo": None,
         "descartar_celebracion": False,
+        "descartar_celebracion_tickets": False,
         "tiempos_creacion_manual": {},
         "cantidades_previas_productos": {}, 
         "version_sync": 0
@@ -105,6 +107,10 @@ def obtener_estado_global():
 estado_global = obtener_estado_global()
 if "tipos_entrega_tickets" not in estado_global:
     estado_global["tipos_entrega_tickets"] = {}
+if "notas_personalizadas_tickets" not in estado_global:
+    estado_global["notas_personalizadas_tickets"] = {}
+if "descartar_celebracion_tickets" not in estado_global:
+    estado_global["descartar_celebracion_tickets"] = False
 
 if "vista_local" not in st.session_state:
     st.session_state.vista_local = "TABLERO"
@@ -145,6 +151,7 @@ def borrar_todo():
         "urgentes_activos": estado_global["urgentes_activos"].copy(),
         "tickets_completados_items": estado_global["tickets_completados_items"].copy(),
         "titulos_personalizados_tickets": estado_global["titulos_personalizados_tickets"].copy(),
+        "notas_personalizadas_tickets": estado_global["notas_personalizadas_tickets"].copy(),
         "dias_entrega_tickets": estado_global["dias_entrega_tickets"].copy(),
         "tipos_entrega_tickets": estado_global["tipos_entrega_tickets"].copy(),
         "hora_corte_utc": estado_global["hora_corte_utc"],
@@ -161,12 +168,14 @@ def borrar_todo():
     estado_global["urgentes_activos"].clear()
     estado_global["tickets_completados_items"].clear()
     estado_global["titulos_personalizados_tickets"].clear()
+    estado_global["notas_personalizadas_tickets"].clear()
     estado_global["dias_entrega_tickets"].clear()
     estado_global["tipos_entrega_tickets"].clear()
     estado_global["notas_tablero"].clear()
     estado_global["tiempos_creacion_manual"].clear()
     estado_global["cantidades_previas_productos"].clear()
     estado_global["descartar_celebracion"] = False
+    estado_global["descartar_celebracion_tickets"] = False
     obtener_recibos_hoy_cached.clear()
     disparar_sync()
     tz_mx = zoneinfo.ZoneInfo("America/Mexico_City")
@@ -186,6 +195,7 @@ def restaurar_estado():
         estado_global["urgentes_activos"] = estado_global["respaldo"]["urgentes_activos"].copy()
         estado_global["tickets_completados_items"] = estado_global["respaldo"]["tickets_completados_items"].copy()
         estado_global["titulos_personalizados_tickets"] = estado_global["respaldo"]["titulos_personalizados_tickets"].copy()
+        estado_global["notas_personalizadas_tickets"] = estado_global["respaldo"].get("notas_personalizadas_tickets", {}).copy()
         estado_global["dias_entrega_tickets"] = estado_global["respaldo"].get("dias_entrega_tickets", {}).copy()
         estado_global["tipos_entrega_tickets"] = estado_global["respaldo"].get("tipos_entrega_tickets", {}).copy()
         estado_global["hora_corte_utc"] = estado_global["respaldo"]["hora_corte_utc"]
@@ -194,6 +204,7 @@ def restaurar_estado():
         estado_global["cantidades_previas_productos"] = estado_global["respaldo"]["cantidades_previas_productos"].copy()
         estado_global["respaldo"] = None
         estado_global["descartar_celebracion"] = False
+        estado_global["descartar_celebracion_tickets"] = False
         obtener_recibos_hoy_cached.clear()
         disparar_sync()
         st.toast("Tablero restaurado correctamente")
@@ -401,6 +412,20 @@ st.markdown("""
         padding: 20px 14px 14px 14px;
         text-align: center;
         margin: 6px 0 10px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .celebracion-tickets-mely {
+        background: linear-gradient(160deg, #0f2922 0%, #111827 55%, #0b0f19 100%);
+        border: 1.5px solid rgba(52, 211, 153, 0.45);
+        border-radius: 18px;
+        box-shadow: 0 0 30px rgba(16, 185, 129, 0.22);
+        padding: 26px 18px 22px 18px;
+        text-align: center;
+        margin: 8px 0 14px 0;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -970,269 +995,348 @@ def renderizar_aplicacion():
         st.markdown("<p style='color: #9ca3af; font-size: 11px;'>Control independiente de los pedidos, días de entrega, modalidad y estado sincronizado con el tablero.</p>", unsafe_allow_html=True)
         
         if recibos:
-            dias_activos = estado_global.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"])
-            dias_asignados = estado_global["dias_entrega_tickets"]
-
-            badges_conteo_dias = []
-            for d_act in dias_activos:
-                total_d = sum(1 for d in dias_asignados.values() if d == d_act)
-                bg_d, _ = ESTILOS_DIAS.get(d_act, ("#0284c7", "#38bdf8"))
-                badges_conteo_dias.append(
-                    f'<span style="background: {bg_d}; color: #ffffff; padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 900;">{d_act}: {total_d}</span>'
-                )
-
-            st.markdown(f'<div style="background: #121827; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;"><span style="font-size: 11px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">PROGRAMACIÓN DE ENTREGAS:</span><div style="display: flex; gap: 6px; flex-wrap: wrap;">{"".join(badges_conteo_dias)}</div></div>', unsafe_allow_html=True)
-
-            opciones_filtro = ["TODOS LOS TICKETS"] + dias_activos + ["SIN ASIGNAR"]
-            filtro_dia_vista = st.selectbox(
-                "Filtrar vista por día de entrega:",
-                options=opciones_filtro,
-                key="filtro_vista_dias_tickets"
-            )
-            st.markdown("<div style='margin-bottom: 10px;'></div>", unsafe_allow_html=True)
-
-            tickets_pendientes_lista = []
-            tickets_completados_lista = []
-
-            for idx_recibo, recibo in enumerate(recibos):
-                ticket_id = obtener_clave_unica_ticket(recibo, idx_recibo)
-                dia_ticket_actual = estado_global["dias_entrega_tickets"].get(ticket_id, "SIN ASIGNAR")
-
-                if filtro_dia_vista != "TODOS LOS TICKETS" and dia_ticket_actual != filtro_dia_vista:
-                    continue
-
-                line_items = recibo.get("line_items", [])
-                
-                todos_listos = True
-                if line_items:
-                    for idx_item, item in enumerate(line_items):
-                        nombre = item.get("item_name", "Producto")
-                        variante = item.get("variant_name")
-                        if not variante or variante == "Default":
-                            variante = item.get("option_values") or ""
-                        if isinstance(variante, list):
-                            variante = " / ".join([str(v.get("name") or v) for v in variante if v])
-                        
-                        var_str = f" ({variante})" if variante and variante != "Default" and str(variante).strip() else ""
-                        item_key_uid = f"{ticket_id}_{idx_item}_{nombre}{var_str}"
-                        if item_key_uid not in estado_global["tickets_completados_items"]:
-                            todos_listos = False
+            # Verificar si TODOS los tickets del periodo actual ya están completados
+            total_tickets_con_items = 0
+            total_tickets_pendientes_global = 0
+            for idx_r_chk, rec_chk in enumerate(recibos):
+                t_id_chk = obtener_clave_unica_ticket(rec_chk, idx_r_chk)
+                items_chk = rec_chk.get("line_items", [])
+                if items_chk:
+                    total_tickets_con_items += 1
+                    listo_chk = True
+                    for idx_i_chk, it_chk in enumerate(items_chk):
+                        nom_chk = it_chk.get("item_name", "Producto")
+                        var_chk = it_chk.get("variant_name")
+                        if not var_chk or var_chk == "Default":
+                            var_chk = it_chk.get("option_values") or ""
+                        if isinstance(var_chk, list):
+                            var_chk = " / ".join([str(v.get("name") or v) for v in var_chk if v])
+                        v_str_chk = f" ({var_chk})" if var_chk and var_chk != "Default" and str(var_chk).strip() else ""
+                        uid_chk = f"{t_id_chk}_{idx_i_chk}_{nom_chk}{v_str_chk}"
+                        if uid_chk not in estado_global["tickets_completados_items"]:
+                            listo_chk = False
                             break
-                else:
-                    todos_listos = False
+                    if not listo_chk:
+                        total_tickets_pendientes_global += 1
 
-                if todos_listos and len(line_items) > 0:
-                    tickets_completados_lista.append((recibo, ticket_id))
-                else:
-                    tickets_pendientes_lista.append((recibo, ticket_id))
+            todos_tickets_terminados = (total_tickets_con_items > 0 and total_tickets_pendientes_global == 0)
 
-            def renderizar_bloque_ticket(recibo, ticket_id, completado=False):
-                receipt_number = recibo.get("receipt_number", "S/N")
-                created_at_str = recibo.get("receipt_date") or recibo.get("created_at", "")
-                
-                customer_name = None
-                if recibo.get("customer_name"):
-                    customer_name = recibo.get("customer_name")
-                elif recibo.get("customer") and isinstance(recibo.get("customer"), dict):
-                    customer_name = recibo.get("customer").get("name")
-                
-                note_recibo = recibo.get("note") or recibo.get("comment") or ""
-                
-                titulo_custom = estado_global["titulos_personalizados_tickets"].get(ticket_id)
-                titulo_principal = titulo_custom if titulo_custom else (customer_name.upper() if customer_name else f"TICKET {receipt_number}")
-                sub_detalle = f"TICKET #{receipt_number} {f'· CLIENTE: {customer_name.upper()}' if customer_name else '· VENTA GENERAL'}"
-                
-                dia_asignado = estado_global["dias_entrega_tickets"].get(ticket_id)
-                if dia_asignado in ESTILOS_DIAS:
-                    bg_dia, border_dia = ESTILOS_DIAS[dia_asignado]
-                    acento_lateral = bg_dia
-                    badge_dia_html = f'<span style="background: {bg_dia}; color: #ffffff; padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px; border: 1px solid {border_dia}; box-shadow: 0 2px 6px rgba(0,0,0,0.3);">{dia_asignado}</span>'
-                    borde_tarjeta = f"1.5px solid {bg_dia}"
-                elif dia_asignado:
-                    acento_lateral = "#0284c7"
-                    badge_dia_html = f'<span style="background: #0284c7; color: #ffffff; padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px; border: 1px solid #38bdf8;">{dia_asignado}</span>'
-                    borde_tarjeta = "1.5px solid #0284c7"
-                else:
-                    acento_lateral = "#34c759" if completado else "#38bdf8"
-                    badge_dia_html = '<span style="background: rgba(255,255,255,0.06); color: #9ca3af; padding: 4px 10px; border-radius: 7px; font-size: 10px; font-weight: 800; border: 1px solid rgba(255,255,255,0.1);">SIN DÍA</span>'
-                    borde_tarjeta = "1px solid rgba(255,255,255,0.12)"
+            if todos_tickets_terminados and not estado_global.get("descartar_celebracion_tickets", False):
+                st.markdown(f"""
+                    <div class="celebracion-tickets-mely">
+                        <div style="width: 58px; height: 58px; border-radius: 16px; background: rgba(52, 211, 153, 0.16); border: 2px solid #34d399; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; box-shadow: 0 0 18px rgba(52, 211, 153, 0.35);">
+                            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                        </div>
+                        <h2 style="color: #34d399; font-weight: 900; font-size: 22px; letter-spacing: 0.6px; text-transform: uppercase; margin: 0 0 8px 0;">¡MUCHAS FELICIDADES, MELY!</h2>
+                        <p style="color: #f1f5f9; font-weight: 800; font-size: 15px; line-height: 1.45; max-width: 540px; margin: 0 0 8px 0;">
+                            Los pedidos de hoy han quedado completados al 100%.
+                        </p>
+                        <p style="color: #94a3b8; font-weight: 700; font-size: 12.5px; line-height: 1.4; max-width: 500px; margin: 0;">
+                            Gracias por tu dedicación, orden y gran trabajo para sacar cada pedido a tiempo. ¡Excelente jornada!
+                        </p>
+                    </div>
+                """, unsafe_allow_html=True)
 
-                tipo_entrega_raw = estado_global["tipos_entrega_tickets"].get(ticket_id, "PEDIDO EN RUTA")
-                if tipo_entrega_raw in ("ENTREGA LOCAL", "PASAR A RECOGER"):
-                    tipo_entrega = "PASAR A RECOGER"
-                    color_icono_pedido = "#34c759"
-                    bg_icono_pedido = "linear-gradient(135deg, rgba(52, 199, 89, 0.22) 0%, rgba(16, 185, 129, 0.08) 100%)"
-                    icono_svg_pedido = f'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
-                    badge_modalidad_html = '<span style="background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.45); padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px;">PASAR A RECOGER</span>'
-                else:
-                    tipo_entrega = "PEDIDO EN RUTA"
-                    color_icono_pedido = "#34c759" if completado else "#38bdf8"
-                    bg_icono_pedido = "linear-gradient(135deg, rgba(52, 199, 89, 0.22) 0%, rgba(16, 185, 129, 0.08) 100%)" if completado else "linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(2, 132, 199, 0.08) 100%)"
-                    icono_svg_pedido = f'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
-                    badge_modalidad_html = '<span style="background: rgba(2, 132, 199, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px;">PEDIDO EN RUTA</span>'
-
-                try:
-                    dt_ticket = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
-                    hora_ticket = dt_ticket.astimezone(tz_mexico).strftime("%I:%M %p")
-                except Exception:
-                    hora_ticket = "---"
-
-                line_items = recibo.get("line_items", [])
-                bg_card = "linear-gradient(135deg, #162033 0%, #0f172a 100%)" if not completado else "linear-gradient(135deg, #0d241c 0%, #091511 100%)"
-                
-                with st.container():
-                    st.markdown(f'<div style="background: {bg_card}; border: {borde_tarjeta}; border-left: 5px solid {acento_lateral}; border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 46px; height: 46px; border-radius: 12px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 17.5px; letter-spacing: 0.5px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #94a3b8; font-size: 11px; margin-top: 3px; letter-spacing: 0.3px;">{sub_detalle} · <span style="color: #cbd5e1;">{hora_ticket}</span></div></div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_modalidad_html}{badge_dia_html}</div></div></div>', unsafe_allow_html=True)
-
-                    if note_recibo:
-                        st.markdown(f"<div style='background: rgba(251, 191, 36, 0.1); border-left: 3px solid #fbbf24; padding: 6px 10px; border-radius: 6px; font-style: italic; color: #fbbf24; font-size: 12px; margin-bottom: 8px;'>Comentario: \"{note_recibo}\"</div>", unsafe_allow_html=True)
-
-                    opciones_dias = ["SIN ASIGNAR"] + dias_activos
-                    if dia_asignado and dia_asignado not in opciones_dias:
-                        opciones_dias.append(dia_asignado)
-                    idx_dia = opciones_dias.index(dia_asignado) if dia_asignado in opciones_dias else 0
-
-                    opciones_modalidad = ["PEDIDO EN RUTA", "PASAR A RECOGER"]
-                    idx_mod = opciones_modalidad.index(tipo_entrega) if tipo_entrega in opciones_modalidad else 0
-
-                    contenedor_opc = st.popover(f"CONFIGURAR PEDIDO · #{receipt_number}", use_container_width=True) if hasattr(st, "popover") else st.expander(f"CONFIGURAR PEDIDO · #{receipt_number}")
-                    with contenedor_opc:
-                        st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-bottom: 3px;'>DÍA DE ENTREGA:</div>", unsafe_allow_html=True)
-                        st.selectbox(
-                            f"Día entrega {ticket_id}",
-                            options=opciones_dias,
-                            index=idx_dia,
-                            key=f"select_dia_ticket_{ticket_id}",
-                            label_visibility="collapsed",
-                            on_change=asignar_dia_ticket_callback,
-                            args=(ticket_id,)
-                        )
-
-                        st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-top: 10px; margin-bottom: 3px;'>MODALIDAD DE ENTREGA:</div>", unsafe_allow_html=True)
-                        st.selectbox(
-                            f"Modalidad entrega {ticket_id}",
-                            options=opciones_modalidad,
-                            index=idx_mod,
-                            key=f"select_tipo_entrega_{ticket_id}",
-                            label_visibility="collapsed",
-                            on_change=asignar_tipo_entrega_callback,
-                            args=(ticket_id,)
-                        )
-
-                        st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-top: 10px; margin-bottom: 3px;'>ALIAS O NOMBRE DEL CLIENTE:</div>", unsafe_allow_html=True)
-                        with st.form(key=f"form_title_{ticket_id}"):
-                            nuevo_nombre_ticket = st.text_input(
-                                "Nombre o alias personalizado:",
-                                value=titulo_custom if titulo_custom else (customer_name if customer_name else ""),
-                                key=f"input_alias_{ticket_id}",
-                                label_visibility="collapsed"
-                            )
-                            btn_guardar_nombre = st.form_submit_button("GUARDAR ALIAS", use_container_width=True)
-
-                            if btn_guardar_nombre:
-                                if nuevo_nombre_ticket.strip():
-                                    estado_global["titulos_personalizados_tickets"][ticket_id] = nuevo_nombre_ticket.strip().upper()
-                                else:
-                                    estado_global["titulos_personalizados_tickets"].pop(ticket_id, None)
-                                disparar_sync()
-                                st.toast("Alias actualizado")
-                                st.rerun()
-
-                    for idx_item, item in enumerate(line_items):
-                        nombre = item.get("item_name", "Producto")
-                        cantidad = item.get("quantity", 0)
-                        
-                        variante = item.get("variant_name")
-                        if not variante or variante == "Default":
-                            variante = item.get("option_values") or ""
-                        if isinstance(variante, list):
-                            variante = " / ".join([str(v.get("name") or v) for v in variante if v])
-
-                        var_str = f" ({variante})" if variante and variante != "Default" and str(variante).strip() else ""
-                        nombre_completo = f"{nombre}{var_str}"
-
-                        cant_num = int(cantidad) if float(cantidad).is_integer() else cantidad
-                        item_key_uid = f"{ticket_id}_{idx_item}_{nombre_completo}"
-                        
-                        esta_listo = item_key_uid in estado_global["tickets_completados_items"]
-                        es_urgente_prod = nombre_completo in estado_global["urgentes_activos"]
-                        terminado_en_tablero = nombre_completo in estado_global["completados"]
-                        colab_asignado_tablero = estado_global["asignaciones_productos"].get(nombre_completo)
-                        tiempo_creacion = estado_global["tiempos_creacion_manual"].get(nombre_completo, 0)
-                        es_nuevo_azul = (ahora_epoch - tiempo_creacion < 30) and not terminado_en_tablero
-
-                        prefijo_estado = "✅" if esta_listo else "⬜"
-                        sufijo_colab = f" · {colab_asignado_tablero}" if colab_asignado_tablero else ""
-                        btn_text = f"{prefijo_estado} {cant_num}X {nombre_completo}{sufijo_colab}"
-
-                        if esta_listo or terminado_en_tablero:
-                            bg_btn = "#047857"
-                            border_btn = "1.5px solid #34d399"
-                        elif es_nuevo_azul:
-                            bg_btn = "#0077ed"
-                            border_btn = "2px solid #ffffff"
-                        elif es_urgente_prod:
-                            bg_btn = "#b91c1c"
-                            border_btn = "2px solid #fbbf24"
-                        elif colab_asignado_tablero:
-                            bg_btn = "#ea580c"
-                            border_btn = "1.5px solid rgba(251, 146, 60, 0.9)"
-                        else:
-                            bg_btn = "#dc2626"
-                            border_btn = "1.5px solid rgba(239, 68, 68, 0.7)"
-
-                        bg_urg_btn = "#b45309" if es_urgente_prod else "#162033"
-                        border_urg_btn = "2px solid #fbbf24" if es_urgente_prod else "1.5px solid rgba(255, 255, 255, 0.25)"
-
-                        col_t1, col_t2 = st.columns([0.73, 0.27], vertical_alignment="center")
-                        
-                        with col_t1:
-                            anchor_cls = f"espejo-btn-{ticket_id}-{idx_item}"
-                            st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 70px !important; height: 100% !important; padding: 15px 18px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 18px !important; line-height: 1.3 !important; }}</style><div class="espejo-anchor-hidden {anchor_cls}"></div>', unsafe_allow_html=True)
-
-                            if st.button(btn_text, key=f"btn_toggle_item_{item_key_uid}", use_container_width=True):
-                                if esta_listo:
-                                    estado_global["tickets_completados_items"].discard(item_key_uid)
-                                else:
-                                    estado_global["tickets_completados_items"].add(item_key_uid)
-                                disparar_sync()
-                                st.rerun()
-
-                        with col_t2:
-                            anchor_urg_cls = f"espejo-urg-{ticket_id}-{idx_item}"
-                            st.markdown(f'<style>div.element-container:has(.{anchor_urg_cls}) + div.element-container button {{ background-color: {bg_urg_btn} !important; background: {bg_urg_btn} !important; border: {border_urg_btn} !important; color: #ffffff !important; min-height: 70px !important; height: 100% !important; padding: 14px 10px !important; }} div.element-container:has(.{anchor_urg_cls}) + div.element-container button p {{ font-size: 14px !important; }}</style><div class="espejo-anchor-hidden {anchor_urg_cls}"></div>', unsafe_allow_html=True)
-
-                            urg_label = "🔥 URGENTE" if es_urgente_prod else "NORMAL"
-                            if st.button(urg_label, key=f"btn_urg_{item_key_uid}", use_container_width=True):
-                                alternar_urgente(nombre_completo)
-                                st.rerun()
-
-                    st.markdown("""
-                        <div style="border-bottom: 3px dashed rgba(56, 189, 248, 0.4); margin: 16px 0 18px 0;"></div>
-                    """, unsafe_allow_html=True)
-
-            if tickets_pendientes_lista:
-                st.markdown("#### Pendientes")
-                for recibo, ticket_id in tickets_pendientes_lista:
-                    renderizar_bloque_ticket(recibo, ticket_id, completado=False)
-            elif filtro_dia_vista != "TODOS LOS TICKETS" and not tickets_completados_lista:
-                st.info(f"No hay tickets asignados para: {filtro_dia_vista}.")
-
-            st.markdown("#### Agregar Nota")
-            with st.form("form_nota_rapida_tickets", clear_on_submit=True):
-                nueva_nota_txt = st.text_input("Nota para el carrusel:")
-                btn_enviar_nota_ticket = st.form_submit_button("Publicar", use_container_width=True)
-
-                if btn_enviar_nota_ticket and nueva_nota_txt.strip():
-                    estado_global["notas_tablero"].append(nueva_nota_txt.strip().upper())
+                if st.button("REVISAR TICKETS", use_container_width=True, type="primary", key="btn_cerrar_celebracion_mely"):
+                    estado_global["descartar_celebracion_tickets"] = True
                     disparar_sync()
-                    st.toast("Publicado")
                     st.rerun()
 
-            if tickets_completados_lista:
-                st.markdown("<div style='margin-top: 24px;'></div>", unsafe_allow_html=True)
-                st.markdown("#### PEDIDOS COMPLETADOS")
-                for recibo, ticket_id in tickets_completados_lista:
-                    renderizar_bloque_ticket(recibo, ticket_id, completado=True)
+            else:
+                dias_activos = estado_global.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"])
+                dias_asignados = estado_global["dias_entrega_tickets"]
+
+                badges_conteo_dias = []
+                for d_act in dias_activos:
+                    total_d = sum(1 for d in dias_asignados.values() if d == d_act)
+                    bg_d, _ = ESTILOS_DIAS.get(d_act, ("#0284c7", "#38bdf8"))
+                    badges_conteo_dias.append(
+                        f'<span style="background: {bg_d}; color: #ffffff; padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 900;">{d_act}: {total_d}</span>'
+                    )
+
+                st.markdown(f'<div style="background: #121827; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;"><span style="font-size: 11px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">PROGRAMACIÓN DE ENTREGAS:</span><div style="display: flex; gap: 6px; flex-wrap: wrap;">{"".join(badges_conteo_dias)}</div></div>', unsafe_allow_html=True)
+
+                opciones_filtro = ["TODOS LOS TICKETS"] + dias_activos + ["SIN ASIGNAR"]
+                filtro_dia_vista = st.selectbox(
+                    "Filtrar vista por día de entrega:",
+                    options=opciones_filtro,
+                    key="filtro_vista_dias_tickets"
+                )
+                st.markdown("<div style='margin-bottom: 10px;'></div>", unsafe_allow_html=True)
+
+                tickets_pendientes_lista = []
+                tickets_completados_lista = []
+
+                for idx_recibo, recibo in enumerate(recibos):
+                    ticket_id = obtener_clave_unica_ticket(recibo, idx_recibo)
+                    dia_ticket_actual = estado_global["dias_entrega_tickets"].get(ticket_id, "SIN ASIGNAR")
+
+                    if filtro_dia_vista != "TODOS LOS TICKETS" and dia_ticket_actual != filtro_dia_vista:
+                        continue
+
+                    line_items = recibo.get("line_items", [])
+                    
+                    todos_listos = True
+                    if line_items:
+                        for idx_item, item in enumerate(line_items):
+                            nombre = item.get("item_name", "Producto")
+                            variante = item.get("variant_name")
+                            if not variante or variante == "Default":
+                                variante = item.get("option_values") or ""
+                            if isinstance(variante, list):
+                                variante = " / ".join([str(v.get("name") or v) for v in variante if v])
+                            
+                            var_str = f" ({variante})" if variante and variante != "Default" and str(variante).strip() else ""
+                            item_key_uid = f"{ticket_id}_{idx_item}_{nombre}{var_str}"
+                            if item_key_uid not in estado_global["tickets_completados_items"]:
+                                todos_listos = False
+                                break
+                    else:
+                        todos_listos = False
+
+                    if todos_listos and len(line_items) > 0:
+                        tickets_completados_lista.append((recibo, ticket_id))
+                    else:
+                        tickets_pendientes_lista.append((recibo, ticket_id))
+
+                def renderizar_bloque_ticket(recibo, ticket_id, completado=False):
+                    receipt_number = recibo.get("receipt_number", "S/N")
+                    created_at_str = recibo.get("receipt_date") or recibo.get("created_at", "")
+                    
+                    customer_name = None
+                    if recibo.get("customer_name"):
+                        customer_name = recibo.get("customer_name")
+                    elif recibo.get("customer") and isinstance(recibo.get("customer"), dict):
+                        customer_name = recibo.get("customer").get("name")
+                    
+                    note_recibo_api = recibo.get("note") or recibo.get("comment") or ""
+                    nota_cliente_custom = estado_global["notas_personalizadas_tickets"].get(ticket_id, "")
+                    
+                    notas_combinadas = []
+                    if nota_cliente_custom:
+                        notas_combinadas.append(nota_cliente_custom)
+                    if note_recibo_api and note_recibo_api.strip().upper() != nota_cliente_custom:
+                        notas_combinadas.append(note_recibo_api.strip().upper())
+                    texto_nota_banner = " · ".join(notas_combinadas)
+
+                    nota_banner_html = ""
+                    if texto_nota_banner:
+                        nota_banner_html = f'<div style="margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.45); color: #fcd34d; padding: 3px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg><span>{texto_nota_banner}</span></div>'
+                    
+                    titulo_custom = estado_global["titulos_personalizados_tickets"].get(ticket_id)
+                    titulo_principal = titulo_custom if titulo_custom else (customer_name.upper() if customer_name else f"TICKET {receipt_number}")
+                    sub_detalle = f"TICKET #{receipt_number} {f'· CLIENTE: {customer_name.upper()}' if customer_name else '· VENTA GENERAL'}"
+                    
+                    dia_asignado = estado_global["dias_entrega_tickets"].get(ticket_id)
+                    if dia_asignado in ESTILOS_DIAS:
+                        bg_dia, border_dia = ESTILOS_DIAS[dia_asignado]
+                        acento_lateral = bg_dia
+                        badge_dia_html = f'<span style="background: {bg_dia}; color: #ffffff; padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px; border: 1px solid {border_dia}; box-shadow: 0 2px 6px rgba(0,0,0,0.3);">{dia_asignado}</span>'
+                        borde_tarjeta = f"1.5px solid {bg_dia}"
+                    elif dia_asignado:
+                        acento_lateral = "#0284c7"
+                        badge_dia_html = f'<span style="background: #0284c7; color: #ffffff; padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px; border: 1px solid #38bdf8;">{dia_asignado}</span>'
+                        borde_tarjeta = "1.5px solid #0284c7"
+                    else:
+                        acento_lateral = "#34c759" if completado else "#38bdf8"
+                        badge_dia_html = '<span style="background: rgba(255,255,255,0.06); color: #9ca3af; padding: 4px 10px; border-radius: 7px; font-size: 10px; font-weight: 800; border: 1px solid rgba(255,255,255,0.1);">SIN DÍA</span>'
+                        borde_tarjeta = "1px solid rgba(255,255,255,0.12)"
+
+                    tipo_entrega_raw = estado_global["tipos_entrega_tickets"].get(ticket_id, "PEDIDO EN RUTA")
+                    if tipo_entrega_raw in ("ENTREGA LOCAL", "PASAR A RECOGER"):
+                        tipo_entrega = "PASAR A RECOGER"
+                        color_icono_pedido = "#34c759"
+                        bg_icono_pedido = "linear-gradient(135deg, rgba(52, 199, 89, 0.22) 0%, rgba(16, 185, 129, 0.08) 100%)"
+                        icono_svg_pedido = f'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
+                        badge_modalidad_html = '<span style="background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.45); padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px;">PASAR A RECOGER</span>'
+                    else:
+                        tipo_entrega = "PEDIDO EN RUTA"
+                        color_icono_pedido = "#34c759" if completado else "#38bdf8"
+                        bg_icono_pedido = "linear-gradient(135deg, rgba(52, 199, 89, 0.22) 0%, rgba(16, 185, 129, 0.08) 100%)" if completado else "linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(2, 132, 199, 0.08) 100%)"
+                        icono_svg_pedido = f'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{color_icono_pedido}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+                        badge_modalidad_html = '<span style="background: rgba(2, 132, 199, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); padding: 4px 10px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.5px;">PEDIDO EN RUTA</span>'
+
+                    try:
+                        dt_ticket = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
+                        hora_ticket = dt_ticket.astimezone(tz_mexico).strftime("%I:%M %p")
+                    except Exception:
+                        hora_ticket = "---"
+
+                    line_items = recibo.get("line_items", [])
+                    bg_card = "linear-gradient(135deg, #162033 0%, #0f172a 100%)" if not completado else "linear-gradient(135deg, #0d241c 0%, #091511 100%)"
+                    
+                    with st.container():
+                        st.markdown(f'<div style="background: {bg_card}; border: {borde_tarjeta}; border-left: 5px solid {acento_lateral}; border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 46px; height: 46px; border-radius: 12px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 17.5px; letter-spacing: 0.5px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #94a3b8; font-size: 11px; margin-top: 3px; letter-spacing: 0.3px;">{sub_detalle} · <span style="color: #cbd5e1;">{hora_ticket}</span></div>{nota_banner_html}</div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_modalidad_html}{badge_dia_html}</div></div></div>', unsafe_allow_html=True)
+
+                        opciones_dias = ["SIN ASIGNAR"] + dias_activos
+                        if dia_asignado and dia_asignado not in opciones_dias:
+                            opciones_dias.append(dia_asignado)
+                        idx_dia = opciones_dias.index(dia_asignado) if dia_asignado in opciones_dias else 0
+
+                        opciones_modalidad = ["PEDIDO EN RUTA", "PASAR A RECOGER"]
+                        idx_mod = opciones_modalidad.index(tipo_entrega) if tipo_entrega in opciones_modalidad else 0
+
+                        contenedor_opc = st.popover(f"CONFIGURAR PEDIDO · #{receipt_number}", use_container_width=True) if hasattr(st, "popover") else st.expander(f"CONFIGURAR PEDIDO · #{receipt_number}")
+                        with contenedor_opc:
+                            st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-bottom: 3px;'>DÍA DE ENTREGA:</div>", unsafe_allow_html=True)
+                            st.selectbox(
+                                f"Día entrega {ticket_id}",
+                                options=opciones_dias,
+                                index=idx_dia,
+                                key=f"select_dia_ticket_{ticket_id}",
+                                label_visibility="collapsed",
+                                on_change=asignar_dia_ticket_callback,
+                                args=(ticket_id,)
+                            )
+
+                            st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-top: 10px; margin-bottom: 3px;'>MODALIDAD DE ENTREGA:</div>", unsafe_allow_html=True)
+                            st.selectbox(
+                                f"Modalidad entrega {ticket_id}",
+                                options=opciones_modalidad,
+                                index=idx_mod,
+                                key=f"select_tipo_entrega_{ticket_id}",
+                                label_visibility="collapsed",
+                                on_change=asignar_tipo_entrega_callback,
+                                args=(ticket_id,)
+                            )
+
+                            st.markdown("<div style='font-size: 11px; font-weight: 800; color: #9ca3af; margin-top: 10px; margin-bottom: 3px;'>ALIAS Y NOTA DEL CLIENTE:</div>", unsafe_allow_html=True)
+                            with st.form(key=f"form_title_{ticket_id}"):
+                                nuevo_nombre_ticket = st.text_input(
+                                    "Nombre o alias del cliente:",
+                                    value=titulo_custom if titulo_custom else (customer_name if customer_name else ""),
+                                    placeholder="Ej. YELY",
+                                    key=f"input_alias_{ticket_id}"
+                                )
+                                nueva_nota_cliente = st.text_input(
+                                    "Nota especial (ej. SIN SALSA, CON SALSA):",
+                                    value=nota_cliente_custom,
+                                    placeholder="Ej. SIN SALSA",
+                                    key=f"input_nota_cliente_{ticket_id}"
+                                )
+                                btn_guardar_datos_cliente = st.form_submit_button("GUARDAR DATOS", use_container_width=True)
+
+                                if btn_guardar_datos_cliente:
+                                    if nuevo_nombre_ticket.strip():
+                                        estado_global["titulos_personalizados_tickets"][ticket_id] = nuevo_nombre_ticket.strip().upper()
+                                    else:
+                                        estado_global["titulos_personalizados_tickets"].pop(ticket_id, None)
+
+                                    if nueva_nota_cliente.strip():
+                                        estado_global["notas_personalizadas_tickets"][ticket_id] = nueva_nota_cliente.strip().upper()
+                                    else:
+                                        estado_global["notas_personalizadas_tickets"].pop(ticket_id, None)
+
+                                    disparar_sync()
+                                    st.toast("Datos del pedido guardados")
+                                    st.rerun()
+
+                        for idx_item, item in enumerate(line_items):
+                            nombre = item.get("item_name", "Producto")
+                            cantidad = item.get("quantity", 0)
+                            
+                            variante = item.get("variant_name")
+                            if not variante or variante == "Default":
+                                variante = item.get("option_values") or ""
+                            if isinstance(variante, list):
+                                variante = " / ".join([str(v.get("name") or v) for v in variante if v])
+
+                            var_str = f" ({variante})" if variante and variante != "Default" and str(variante).strip() else ""
+                            nombre_completo = f"{nombre}{var_str}"
+
+                            cant_num = int(cantidad) if float(cantidad).is_integer() else cantidad
+                            item_key_uid = f"{ticket_id}_{idx_item}_{nombre_completo}"
+                            
+                            esta_listo = item_key_uid in estado_global["tickets_completados_items"]
+                            es_urgente_prod = nombre_completo in estado_global["urgentes_activos"]
+                            terminado_en_tablero = nombre_completo in estado_global["completados"]
+                            colab_asignado_tablero = estado_global["asignaciones_productos"].get(nombre_completo)
+                            tiempo_creacion = estado_global["tiempos_creacion_manual"].get(nombre_completo, 0)
+                            es_nuevo_azul = (ahora_epoch - tiempo_creacion < 30) and not terminado_en_tablero
+
+                            sufijo_colab = f" · {colab_asignado_tablero}" if colab_asignado_tablero else ""
+                            btn_text = f"{cant_num}X {nombre_completo}{sufijo_colab}"
+
+                            item_marcado_verde = esta_listo or terminado_en_tablero
+
+                            if item_marcado_verde:
+                                bg_btn = "#047857"
+                                border_btn = "1.5px solid #34d399"
+                                estilo_tachado_css = "text-decoration: line-through !important; text-decoration-thickness: 2.5px !important; text-decoration-color: rgba(255, 255, 255, 0.9) !important; opacity: 0.85 !important;"
+                            elif es_nuevo_azul:
+                                bg_btn = "#0077ed"
+                                border_btn = "2px solid #ffffff"
+                                estilo_tachado_css = ""
+                            elif es_urgente_prod:
+                                bg_btn = "#b91c1c"
+                                border_btn = "2px solid #fbbf24"
+                                estilo_tachado_css = ""
+                            elif colab_asignado_tablero:
+                                bg_btn = "#ea580c"
+                                border_btn = "1.5px solid rgba(251, 146, 60, 0.9)"
+                                estilo_tachado_css = ""
+                            else:
+                                bg_btn = "#dc2626"
+                                border_btn = "1.5px solid rgba(239, 68, 68, 0.7)"
+                                estilo_tachado_css = ""
+
+                            bg_urg_btn = "#b45309" if es_urgente_prod else "#162033"
+                            border_urg_btn = "2px solid #fbbf24" if es_urgente_prod else "1.5px solid rgba(255, 255, 255, 0.25)"
+
+                            col_t1, col_t2 = st.columns([0.73, 0.27], vertical_alignment="center")
+                            
+                            with col_t1:
+                                anchor_cls = f"espejo-btn-{ticket_id}-{idx_item}"
+                                st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 70px !important; height: 100% !important; padding: 15px 18px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 18px !important; line-height: 1.3 !important; {estilo_tachado_css} }}</style><div class="espejo-anchor-hidden {anchor_cls}"></div>', unsafe_allow_html=True)
+
+                                if st.button(btn_text, key=f"btn_toggle_item_{item_key_uid}", use_container_width=True):
+                                    if esta_listo:
+                                        estado_global["tickets_completados_items"].discard(item_key_uid)
+                                    else:
+                                        estado_global["tickets_completados_items"].add(item_key_uid)
+                                    estado_global["descartar_celebracion_tickets"] = False
+                                    disparar_sync()
+                                    st.rerun()
+
+                            with col_t2:
+                                anchor_urg_cls = f"espejo-urg-{ticket_id}-{idx_item}"
+                                st.markdown(f'<style>div.element-container:has(.{anchor_urg_cls}) + div.element-container button {{ background-color: {bg_urg_btn} !important; background: {bg_urg_btn} !important; border: {border_urg_btn} !important; color: #ffffff !important; min-height: 70px !important; height: 100% !important; padding: 14px 10px !important; }} div.element-container:has(.{anchor_urg_cls}) + div.element-container button p {{ font-size: 14px !important; }}</style><div class="espejo-anchor-hidden {anchor_urg_cls}"></div>', unsafe_allow_html=True)
+
+                                urg_label = "🔥 URGENTE" if es_urgente_prod else "NORMAL"
+                                if st.button(urg_label, key=f"btn_urg_{item_key_uid}", use_container_width=True):
+                                    alternar_urgente(nombre_completo)
+                                    st.rerun()
+
+                        st.markdown("""
+                            <div style="border-bottom: 3px dashed rgba(56, 189, 248, 0.4); margin: 16px 0 18px 0;"></div>
+                        """, unsafe_allow_html=True)
+
+                if tickets_pendientes_lista:
+                    st.markdown("#### Pendientes")
+                    for recibo, ticket_id in tickets_pendientes_lista:
+                        renderizar_bloque_ticket(recibo, ticket_id, completado=False)
+                elif filtro_dia_vista != "TODOS LOS TICKETS" and not tickets_completados_lista:
+                    st.info(f"No hay tickets asignados para: {filtro_dia_vista}.")
+
+                st.markdown("#### Agregar Nota")
+                with st.form("form_nota_rapida_tickets", clear_on_submit=True):
+                    nueva_nota_txt = st.text_input("Nota para el carrusel:")
+                    btn_enviar_nota_ticket = st.form_submit_button("Publicar", use_container_width=True)
+
+                    if btn_enviar_nota_ticket and nueva_nota_txt.strip():
+                        estado_global["notas_tablero"].append(nueva_nota_txt.strip().upper())
+                        disparar_sync()
+                        st.toast("Publicado")
+                        st.rerun()
+
+                if tickets_completados_lista:
+                    st.markdown("<div style='margin-top: 24px;'></div>", unsafe_allow_html=True)
+                    st.markdown("#### PEDIDOS COMPLETADOS")
+                    for recibo, ticket_id in tickets_completados_lista:
+                        renderizar_bloque_ticket(recibo, ticket_id, completado=True)
 
         else:
             st.info("Sin tickets en este periodo.")
@@ -1300,7 +1404,7 @@ def renderizar_aplicacion():
 
         st.markdown("---")
 
-        # CONFIGURACIÓN DE DÍAS DE ENTREGA DESBLOQUEABLES (SIN FORM PARA RESPUESTA INSTANTÁNEA EN TABLET/MÓVIL)
+        # CONFIGURACIÓN DE DÍAS DE ENTREGA DESBLOQUEABLES
         st.markdown("""
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
