@@ -5,13 +5,15 @@ import requests
 import json
 import unicodedata
 import streamlit as st
+import streamlit.components.v1 as components
 from datetime import datetime, timezone
 import zoneinfo
 
 # ==========================================
-# 0. PERSISTENCIA DE CONFIGURACIÓN (JSON)
+# 0. PERSISTENCIA DE CONFIGURACIÓN Y ESTADO OPERATIVO (JSON)
 # ==========================================
 CONFIG_FILE = "config_sistema.json"
+ESTADO_OPERATIVO_FILE = "estado_operativo.json"
 TODOS_LOS_DIAS_SEMANA = ["LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO", "DOMINGO"]
 
 ESTILOS_DIAS = {
@@ -31,19 +33,61 @@ def cargar_configuracion_sistema():
                 data = json.load(f)
                 if "dias_entrega_activos" not in data or not data["dias_entrega_activos"]:
                     data["dias_entrega_activos"] = ["MIÉRCOLES", "JUEVES", "VIERNES"]
+                if "sonido_nuevo_ticket" not in data:
+                    data["sonido_nuevo_ticket"] = True
                 return data
         except Exception:
             pass
     return {
         "colaboradores": ["XOCHITL", "WENDY", "MONICA", "SOCORRO", "MARIA", "FATIMA", "MELISSA"],
         "num_columnas": 6,
-        "dias_entrega_activos": ["MIÉRCOLES", "JUEVES", "VIERNES"]
+        "dias_entrega_activos": ["MIÉRCOLES", "JUEVES", "VIERNES"],
+        "sonido_nuevo_ticket": True
     }
 
 def guardar_configuracion_sistema(data):
     try:
         with open(CONFIG_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
+    except Exception:
+        pass
+
+def cargar_estado_operativo_disco():
+    if os.path.exists(ESTADO_OPERATIVO_FILE):
+        try:
+            with open(ESTADO_OPERATIVO_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {}
+
+def guardar_estado_operativo_disco(estado):
+    try:
+        corte_utc = estado.get("hora_corte_utc")
+        corte_iso = corte_utc.isoformat() if isinstance(corte_utc, datetime) else None
+        payload = {
+            "completados": list(estado.get("completados", set())),
+            "cantidades_al_completar": estado.get("cantidades_al_completar", {}),
+            "notas_tablero": estado.get("notas_tablero", []),
+            "productos_manuales_global": estado.get("productos_manuales_global", {}),
+            "asignaciones_productos": estado.get("asignaciones_productos", {}),
+            "urgentes_activos": list(estado.get("urgentes_activos", set())),
+            "tickets_completados_items": list(estado.get("tickets_completados_items", set())),
+            "titulos_personalizados_tickets": estado.get("titulos_personalizados_tickets", {}),
+            "notas_personalizadas_tickets": estado.get("notas_personalizadas_tickets", {}),
+            "dias_entrega_tickets": estado.get("dias_entrega_tickets", {}),
+            "tipos_entrega_tickets": estado.get("tipos_entrega_tickets", {}),
+            "hora_corte_utc_iso": corte_iso,
+            "candado_corte_activo": estado.get("candado_corte_activo", False),
+            "descartar_celebracion": estado.get("descartar_celebracion", False),
+            "descartar_celebracion_tickets": estado.get("descartar_celebracion_tickets", False),
+            "tiempos_creacion_manual": estado.get("tiempos_creacion_manual", {}),
+            "cantidades_previas_productos": estado.get("cantidades_previas_productos", {})
+        }
+        tmp_file = f"{ESTADO_OPERATIVO_FILE}.tmp"
+        with open(tmp_file, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_file, ESTADO_OPERATIVO_FILE)
     except Exception:
         pass
 
@@ -79,44 +123,67 @@ LOGO_URL = obtener_base64_imagen("logo.png")
 # ==========================================
 @st.cache_resource
 def obtener_estado_global():
+    op = cargar_estado_operativo_disco()
+    corte_default = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    corte_iso = op.get("hora_corte_utc_iso")
+    if corte_iso:
+        try:
+            dt_loaded = datetime.fromisoformat(corte_iso)
+            if dt_loaded.tzinfo is None:
+                dt_loaded = dt_loaded.replace(tzinfo=timezone.utc)
+            corte_default = dt_loaded.astimezone(timezone.utc)
+        except Exception:
+            pass
+
     return {
-        "completados": set(),
-        "cantidades_al_completar": {},
-        "notas_tablero": [],          
-        "productos_manuales_global": {},  
+        "completados": set(op.get("completados", [])),
+        "cantidades_al_completar": op.get("cantidades_al_completar", {}),
+        "notas_tablero": op.get("notas_tablero", []),          
+        "productos_manuales_global": op.get("productos_manuales_global", {}),  
         "colaboradores": config_guardada.get("colaboradores", ["COLABORADOR 1", "COLABORADOR 2", "COLABORADOR 3", "COLABORADOR 4", "COLABORADOR 5", "COLABORADOR 6"]),
         "num_columnas": config_guardada.get("num_columnas", 5),
         "dias_entrega_activos": config_guardada.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]),
-        "asignaciones_productos": {}, 
-        "urgentes_activos": set(),    
-        "tickets_completados_items": set(), 
-        "titulos_personalizados_tickets": {},
-        "notas_personalizadas_tickets": {},
-        "dias_entrega_tickets": {},
-        "tipos_entrega_tickets": {},
-        "hora_corte_utc": datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0),
-        "candado_corte_activo": False,
+        "sonido_nuevo_ticket": config_guardada.get("sonido_nuevo_ticket", True),
+        "asignaciones_productos": op.get("asignaciones_productos", {}), 
+        "urgentes_activos": set(op.get("urgentes_activos", [])),    
+        "tickets_completados_items": set(op.get("tickets_completados_items", [])), 
+        "titulos_personalizados_tickets": op.get("titulos_personalizados_tickets", {}),
+        "notas_personalizadas_tickets": op.get("notas_personalizadas_tickets", {}),
+        "dias_entrega_tickets": op.get("dias_entrega_tickets", {}),
+        "tipos_entrega_tickets": op.get("tipos_entrega_tickets", {}),
+        "hora_corte_utc": corte_default,
+        "candado_corte_activo": op.get("candado_corte_activo", False),
         "respaldo": None,
-        "descartar_celebracion": False,
-        "descartar_celebracion_tickets": False,
-        "tiempos_creacion_manual": {},
-        "cantidades_previas_productos": {}, 
+        "descartar_celebracion": op.get("descartar_celebracion", False),
+        "descartar_celebracion_tickets": op.get("descartar_celebracion_tickets", False),
+        "tiempos_creacion_manual": op.get("tiempos_creacion_manual", {}),
+        "cantidades_previas_productos": op.get("cantidades_previas_productos", {}), 
+        "ids_recibos_conocidos": None,
+        "ultimo_ping_sonido_id": 0,
         "version_sync": 0
     }
 
 estado_global = obtener_estado_global()
-if "tipos_entrega_tickets" not in estado_global:
-    estado_global["tipos_entrega_tickets"] = {}
-if "notas_personalizadas_tickets" not in estado_global:
-    estado_global["notas_personalizadas_tickets"] = {}
-if "descartar_celebracion_tickets" not in estado_global:
-    estado_global["descartar_celebracion_tickets"] = False
+for k_def, v_def in [
+    ("tipos_entrega_tickets", {}),
+    ("notas_personalizadas_tickets", {}),
+    ("descartar_celebracion_tickets", False),
+    ("sonido_nuevo_ticket", config_guardada.get("sonido_nuevo_ticket", True)),
+    ("ids_recibos_conocidos", None),
+    ("ultimo_ping_sonido_id", 0),
+]:
+    if k_def not in estado_global:
+        estado_global[k_def] = v_def
 
 if "vista_local" not in st.session_state:
     st.session_state.vista_local = "TABLERO"
+if "ultimo_sonido_reproducido_local" not in st.session_state:
+    st.session_state.ultimo_sonido_reproducido_local = estado_global.get("ultimo_ping_sonido_id", 0)
 
-def disparar_sync():
+def disparar_sync(guardar_disco=True):
     estado_global["version_sync"] += 1
+    if guardar_disco:
+        guardar_estado_operativo_disco(estado_global)
 
 def obtener_clave_unica_ticket(recibo, idx_fallback):
     if recibo.get("id"):
@@ -176,6 +243,7 @@ def borrar_todo():
     estado_global["cantidades_previas_productos"].clear()
     estado_global["descartar_celebracion"] = False
     estado_global["descartar_celebracion_tickets"] = False
+    estado_global["ids_recibos_conocidos"] = set()
     obtener_recibos_hoy_cached.clear()
     disparar_sync()
     tz_mx = zoneinfo.ZoneInfo("America/Mexico_City")
@@ -205,6 +273,7 @@ def restaurar_estado():
         estado_global["respaldo"] = None
         estado_global["descartar_celebracion"] = False
         estado_global["descartar_celebracion_tickets"] = False
+        estado_global["ids_recibos_conocidos"] = None
         obtener_recibos_hoy_cached.clear()
         disparar_sync()
         st.toast("Tablero restaurado correctamente")
@@ -259,7 +328,14 @@ def toggle_dia_activo_callback(dia_nombre):
     estado_global["dias_entrega_activos"] = ordenados
     config_guardada["dias_entrega_activos"] = ordenados
     guardar_configuracion_sistema(config_guardada)
-    disparar_sync()
+    disparar_sync(guardar_disco=False)
+
+def toggle_sonido_callback():
+    activo = st.session_state.get("chk_sonido_nuevo_ticket", True)
+    estado_global["sonido_nuevo_ticket"] = bool(activo)
+    config_guardada["sonido_nuevo_ticket"] = bool(activo)
+    guardar_configuracion_sistema(config_guardada)
+    disparar_sync(guardar_disco=False)
 
 def alternar_urgente(producto):
     if producto in estado_global["urgentes_activos"]:
@@ -273,6 +349,35 @@ def alternar_urgente(producto):
 def normalizar_texto_orden(texto):
     nfkd_form = unicodedata.normalize('NFKD', texto)
     return "".join([c for c in nfkd_form if not unicodedata.combining(c)]).upper()
+
+def reproducir_alerta_nuevo_pedido():
+    components.html("""
+        <script>
+        (function() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                if (ctx.state === 'suspended') { ctx.resume(); }
+                const now = ctx.currentTime;
+                const notas = [880, 1174.66];
+                notas.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+                    gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.16 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.28);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.16);
+                    osc.stop(now + idx * 0.16 + 0.3);
+                });
+            } catch (e) {}
+        })();
+        </script>
+    """, height=0, width=0)
 
 # ==========================================
 # 3. ESTILOS CSS
@@ -824,6 +929,26 @@ def renderizar_aplicacion():
     urgentes_activos = estado_global["urgentes_activos"]
     ultima_hora_loyverse_utc = None
 
+    # Detección de recibos nuevos para notificación sonora opcional
+    ids_actuales = {obtener_clave_unica_ticket(r, i) for i, r in enumerate(recibos)}
+    if estado_global["ids_recibos_conocidos"] is None:
+        estado_global["ids_recibos_conocidos"] = ids_actuales
+    else:
+        nuevos_ids = ids_actuales - estado_global["ids_recibos_conocidos"]
+        if nuevos_ids:
+            estado_global["ids_recibos_conocidos"].update(nuevos_ids)
+            estado_global["ultimo_ping_sonido_id"] += 1
+            estado_global["descartar_celebracion_tickets"] = False
+        else:
+            estado_global["ids_recibos_conocidos"] = ids_actuales
+
+    if estado_global.get("sonido_nuevo_ticket", True):
+        ping_actual = estado_global.get("ultimo_ping_sonido_id", 0)
+        if ping_actual > st.session_state.get("ultimo_sonido_reproducido_local", 0):
+            st.session_state.ultimo_sonido_reproducido_local = ping_actual
+            reproducir_alerta_nuevo_pedido()
+            st.toast("Nuevo pedido recibido de Loyverse")
+
     if recibos:
         for recibo in recibos:
             dt_recibo = parsear_fecha_recibo_utc(recibo)
@@ -995,7 +1120,6 @@ def renderizar_aplicacion():
         st.markdown("<p style='color: #9ca3af; font-size: 11px;'>Control independiente de los pedidos, días de entrega, modalidad y estado sincronizado con el tablero.</p>", unsafe_allow_html=True)
         
         if recibos:
-            # Verificar si TODOS los tickets del periodo actual ya están completados
             total_tickets_con_items = 0
             total_tickets_pendientes_global = 0
             for idx_r_chk, rec_chk in enumerate(recibos):
@@ -1019,7 +1143,6 @@ def renderizar_aplicacion():
                     if not listo_chk:
                         total_tickets_pendientes_global += 1
 
-            # Si llegan tickets nuevos o vuelve a haber pendientes, reactivar el disparador de celebración
             if total_tickets_pendientes_global > 0 and estado_global.get("descartar_celebracion_tickets", False):
                 estado_global["descartar_celebracion_tickets"] = False
 
@@ -1063,22 +1186,49 @@ def renderizar_aplicacion():
 
                 st.markdown(f'<div style="background: #121827; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;"><span style="font-size: 11px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">PROGRAMACIÓN DE ENTREGAS:</span><div style="display: flex; gap: 6px; flex-wrap: wrap;">{"".join(badges_conteo_dias)}</div></div>', unsafe_allow_html=True)
 
-                opciones_filtro = ["TODOS LOS TICKETS"] + dias_activos + ["SIN ASIGNAR"]
-                filtro_dia_vista = st.selectbox(
-                    "Filtrar vista por día de entrega:",
-                    options=opciones_filtro,
-                    key="filtro_vista_dias_tickets"
-                )
-                st.markdown("<div style='margin-bottom: 10px;'></div>", unsafe_allow_html=True)
+                # Filtros dobles: Día de entrega + Modalidad
+                col_filt1, col_filt2 = st.columns(2)
+                with col_filt1:
+                    opciones_filtro = ["TODOS LOS DÍAS"] + dias_activos + ["SIN ASIGNAR"]
+                    filtro_dia_vista = st.selectbox(
+                        "Día de entrega:",
+                        options=opciones_filtro,
+                        key="filtro_vista_dias_tickets"
+                    )
+                with col_filt2:
+                    opciones_filtro_mod = ["TODAS LAS MODALIDADES", "PEDIDO EN RUTA", "PASAR A RECOGER"]
+                    filtro_mod_vista = st.selectbox(
+                        "Modalidad:",
+                        options=opciones_filtro_mod,
+                        key="filtro_vista_modalidad_tickets"
+                    )
 
                 tickets_pendientes_lista = []
                 tickets_completados_lista = []
+                resumen_ruta_lineas = []
 
                 for idx_recibo, recibo in enumerate(recibos):
                     ticket_id = obtener_clave_unica_ticket(recibo, idx_recibo)
                     dia_ticket_actual = estado_global["dias_entrega_tickets"].get(ticket_id, "SIN ASIGNAR")
 
-                    if filtro_dia_vista != "TODOS LOS TICKETS" and dia_ticket_actual != filtro_dia_vista:
+                    tipo_raw = estado_global["tipos_entrega_tickets"].get(ticket_id, "PEDIDO EN RUTA")
+                    modalidad_actual = "PASAR A RECOGER" if tipo_raw in ("ENTREGA LOCAL", "PASAR A RECOGER") else "PEDIDO EN RUTA"
+
+                    # Acumular para el resumen de ruta según filtro de día
+                    if modalidad_actual == "PEDIDO EN RUTA" and (filtro_dia_vista == "TODOS LOS DÍAS" or dia_ticket_actual == filtro_dia_vista):
+                        rec_num_r = recibo.get("receipt_number", "S/N")
+                        cust_r = recibo.get("customer_name") or (recibo.get("customer", {}).get("name") if isinstance(recibo.get("customer"), dict) else "")
+                        tit_r = estado_global["titulos_personalizados_tickets"].get(ticket_id) or (cust_r.upper() if cust_r else f"TICKET #{rec_num_r}")
+                        nota_r = estado_global["notas_personalizadas_tickets"].get(ticket_id) or (recibo.get("note") or recibo.get("comment") or "").strip().upper()
+                        items_r = recibo.get("line_items", [])
+                        pzas_r = sum(int(it.get("quantity", 0)) if float(it.get("quantity", 0)).is_integer() else it.get("quantity", 0) for it in items_r)
+                        dia_tag_r = f"[{dia_ticket_actual}] " if dia_ticket_actual != "SIN ASIGNAR" else ""
+                        nota_tag_r = f" ({nota_r})" if nota_r else ""
+                        resumen_ruta_lineas.append(f"{len(resumen_ruta_lineas) + 1}. {dia_tag_r}{tit_r} · {pzas_r} pzas{nota_tag_r}")
+
+                    if filtro_dia_vista != "TODOS LOS DÍAS" and dia_ticket_actual != filtro_dia_vista:
+                        continue
+                    if filtro_mod_vista != "TODAS LAS MODALIDADES" and modalidad_actual != filtro_mod_vista:
                         continue
 
                     line_items = recibo.get("line_items", [])
@@ -1105,6 +1255,17 @@ def renderizar_aplicacion():
                         tickets_completados_lista.append((recibo, ticket_id))
                     else:
                         tickets_pendientes_lista.append((recibo, ticket_id))
+
+                # Resumen rápido de ruta listo para copiar
+                with st.expander(f"LISTA PARA REPARTO · EN RUTA ({len(resumen_ruta_lineas)})"):
+                    if resumen_ruta_lineas:
+                        encabezado_ruta = f"RUTA DE ENTREGA ({filtro_dia_vista}) - {len(resumen_ruta_lineas)} PEDIDOS:\n"
+                        texto_copiar_ruta = encabezado_ruta + "\n".join(resumen_ruta_lineas)
+                        st.code(texto_copiar_ruta, language=None)
+                    else:
+                        st.caption("No hay pedidos marcados como PEDIDO EN RUTA para el día seleccionado.")
+
+                st.markdown("<div style='margin-bottom: 8px;'></div>", unsafe_allow_html=True)
 
                 def renderizar_bloque_ticket(recibo, ticket_id, completado=False):
                     receipt_number = recibo.get("receipt_number", "S/N")
@@ -1170,10 +1331,28 @@ def renderizar_aplicacion():
                         hora_ticket = "---"
 
                     line_items = recibo.get("line_items", [])
+                    total_items_ticket = len(line_items)
+                    listos_items_ticket = 0
+                    for idx_c, it_c in enumerate(line_items):
+                        nom_c = it_c.get("item_name", "Producto")
+                        var_c = it_c.get("variant_name")
+                        if not var_c or var_c == "Default":
+                            var_c = it_c.get("option_values") or ""
+                        if isinstance(var_c, list):
+                            var_c = " / ".join([str(v.get("name") or v) for v in var_c if v])
+                        v_str_c = f" ({var_c})" if var_c and var_c != "Default" and str(var_c).strip() else ""
+                        if f"{ticket_id}_{idx_c}_{nom_c}{v_str_c}" in estado_global["tickets_completados_items"]:
+                            listos_items_ticket += 1
+
+                    if total_items_ticket > 0 and listos_items_ticket == total_items_ticket:
+                        badge_progreso_html = f'<span style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.5); padding: 4px 9px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.4px;">{listos_items_ticket} / {total_items_ticket} LISTOS</span>'
+                    else:
+                        badge_progreso_html = f'<span style="background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.2); padding: 4px 9px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.4px;">{listos_items_ticket} / {total_items_ticket} LISTOS</span>'
+
                     bg_card = "linear-gradient(135deg, #162033 0%, #0f172a 100%)" if not completado else "linear-gradient(135deg, #0d241c 0%, #091511 100%)"
                     
                     with st.container():
-                        st.markdown(f'<div style="background: {bg_card}; border: {borde_tarjeta}; border-left: 5px solid {acento_lateral}; border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 46px; height: 46px; border-radius: 12px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 17.5px; letter-spacing: 0.5px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #94a3b8; font-size: 11px; margin-top: 3px; letter-spacing: 0.3px;">{sub_detalle} · <span style="color: #cbd5e1;">{hora_ticket}</span></div>{nota_banner_html}</div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_modalidad_html}{badge_dia_html}</div></div></div>', unsafe_allow_html=True)
+                        st.markdown(f'<div style="background: {bg_card}; border: {borde_tarjeta}; border-left: 5px solid {acento_lateral}; border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 46px; height: 46px; border-radius: 12px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 17.5px; letter-spacing: 0.5px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #94a3b8; font-size: 11px; margin-top: 3px; letter-spacing: 0.3px;">{sub_detalle} · <span style="color: #cbd5e1;">{hora_ticket}</span></div>{nota_banner_html}</div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_progreso_html}{badge_modalidad_html}{badge_dia_html}</div></div></div>', unsafe_allow_html=True)
 
                         opciones_dias = ["SIN ASIGNAR"] + dias_activos
                         if dia_asignado and dia_asignado not in opciones_dias:
@@ -1254,7 +1433,6 @@ def renderizar_aplicacion():
                             cant_num = int(cantidad) if float(cantidad).is_integer() else cantidad
                             item_key_uid = f"{ticket_id}_{idx_item}_{nombre_completo}"
                             
-                            # Independiente del estado del tablero: solo depende de si lo marcaron en Tickets
                             esta_listo = item_key_uid in estado_global["tickets_completados_items"]
                             es_urgente_prod = nombre_completo in estado_global["urgentes_activos"]
                             colab_asignado_tablero = estado_global["asignaciones_productos"].get(nombre_completo)
@@ -1320,8 +1498,8 @@ def renderizar_aplicacion():
                     st.markdown("#### Pendientes")
                     for recibo, ticket_id in tickets_pendientes_lista:
                         renderizar_bloque_ticket(recibo, ticket_id, completado=False)
-                elif filtro_dia_vista != "TODOS LOS TICKETS" and not tickets_completados_lista:
-                    st.info(f"No hay tickets asignados para: {filtro_dia_vista}.")
+                elif (filtro_dia_vista != "TODOS LOS DÍAS" or filtro_mod_vista != "TODAS LAS MODALIDADES") and not tickets_completados_lista:
+                    st.info("No hay tickets que coincidan con el filtro seleccionado.")
 
                 st.markdown("#### Agregar Nota")
                 with st.form("form_nota_rapida_tickets", clear_on_submit=True):
@@ -1403,6 +1581,28 @@ def renderizar_aplicacion():
                     <div style='font-size: 10px; color: #9ca3af; font-weight: 700;'>Productos: {productos_asignados_str}</div>
                 </div>
             """, unsafe_allow_html=True)
+
+        st.markdown("---")
+
+        # NOTIFICACIONES SONORAS
+        st.markdown("""
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #ffffff;">ALERTAS Y SONIDO</h4>
+            </div>
+        """, unsafe_allow_html=True)
+
+        col_snd1, col_snd2 = st.columns([0.7, 0.3])
+        with col_snd1:
+            st.checkbox(
+                "Activar sonido al recibir un ticket nuevo de Loyverse",
+                value=estado_global.get("sonido_nuevo_ticket", True),
+                key="chk_sonido_nuevo_ticket",
+                on_change=toggle_sonido_callback
+            )
+        with col_snd2:
+            if st.button("Probar sonido", use_container_width=True):
+                reproducir_alerta_nuevo_pedido()
 
         st.markdown("---")
 
@@ -1571,7 +1771,7 @@ def renderizar_aplicacion():
                 estado_global["colaboradores"] = nombres_limpios
                 config_guardada["colaboradores"] = nombres_limpios
                 guardar_configuracion_sistema(config_guardada)
-                disparar_sync()
+                disparar_sync(guardar_disco=False)
                 st.toast("Guardado")
                 st.rerun()
 
@@ -1591,7 +1791,7 @@ def renderizar_aplicacion():
                 estado_global["num_columnas"] = int(nuevo_num_cols)
                 config_guardada["num_columnas"] = int(nuevo_num_cols)
                 guardar_configuracion_sistema(config_guardada)
-                disparar_sync()
+                disparar_sync(guardar_disco=False)
                 st.toast("Actualizado")
                 st.rerun()
 
