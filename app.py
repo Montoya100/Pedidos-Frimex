@@ -1,6 +1,8 @@
 import base64
 import os
+import re
 import time
+import threading
 import requests
 import json
 import unicodedata
@@ -15,6 +17,7 @@ import zoneinfo
 CONFIG_FILE = "config_sistema.json"
 ESTADO_OPERATIVO_FILE = "estado_operativo.json"
 TODOS_LOS_DIAS_SEMANA = ["LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO", "DOMINGO"]
+TZ_MEXICO = zoneinfo.ZoneInfo("America/Mexico_City")
 
 ESTILOS_DIAS = {
     "LUNES": ("#2563eb", "#60a5fa"),
@@ -62,6 +65,9 @@ def cargar_estado_operativo_disco():
     return {}
 
 def guardar_estado_operativo_disco(estado):
+    lock = estado.get("_lock")
+    if lock:
+        lock.acquire()
     try:
         corte_utc = estado.get("hora_corte_utc")
         corte_iso = corte_utc.isoformat() if isinstance(corte_utc, datetime) else None
@@ -70,6 +76,7 @@ def guardar_estado_operativo_disco(estado):
             "cantidades_al_completar": estado.get("cantidades_al_completar", {}),
             "notas_tablero": estado.get("notas_tablero", []),
             "productos_manuales_global": estado.get("productos_manuales_global", {}),
+            "tickets_manuales": estado.get("tickets_manuales", []),
             "asignaciones_productos": estado.get("asignaciones_productos", {}),
             "urgentes_activos": list(estado.get("urgentes_activos", set())),
             "tickets_completados_items": list(estado.get("tickets_completados_items", set())),
@@ -90,6 +97,9 @@ def guardar_estado_operativo_disco(estado):
         os.replace(tmp_file, ESTADO_OPERATIVO_FILE)
     except Exception:
         pass
+    finally:
+        if lock:
+            lock.release()
 
 config_guardada = cargar_configuracion_sistema()
 
@@ -124,7 +134,9 @@ LOGO_URL = obtener_base64_imagen("logo.png")
 @st.cache_resource
 def obtener_estado_global():
     op = cargar_estado_operativo_disco()
-    corte_default = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    # Por defecto inicia hoy a las 00:00:00 hora México (no 00:00 UTC que equivale a las 6 PM de ayer)
+    ahora_mx_init = datetime.now(TZ_MEXICO)
+    corte_default = ahora_mx_init.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     corte_iso = op.get("hora_corte_utc_iso")
     if corte_iso:
         try:
@@ -136,10 +148,12 @@ def obtener_estado_global():
             pass
 
     return {
+        "_lock": threading.Lock(),
         "completados": set(op.get("completados", [])),
         "cantidades_al_completar": op.get("cantidades_al_completar", {}),
         "notas_tablero": op.get("notas_tablero", []),          
         "productos_manuales_global": op.get("productos_manuales_global", {}),  
+        "tickets_manuales": op.get("tickets_manuales", []),
         "colaboradores": config_guardada.get("colaboradores", ["COLABORADOR 1", "COLABORADOR 2", "COLABORADOR 3", "COLABORADOR 4", "COLABORADOR 5", "COLABORADOR 6"]),
         "num_columnas": config_guardada.get("num_columnas", 5),
         "dias_entrega_activos": config_guardada.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]),
@@ -165,6 +179,8 @@ def obtener_estado_global():
 
 estado_global = obtener_estado_global()
 for k_def, v_def in [
+    ("_lock", threading.Lock()),
+    ("tickets_manuales", []),
     ("tipos_entrega_tickets", {}),
     ("notas_personalizadas_tickets", {}),
     ("descartar_celebracion_tickets", False),
@@ -193,68 +209,106 @@ def obtener_clave_unica_ticket(recibo, idx_fallback):
     return f"idx_{idx_fallback}"
 
 def parsear_fecha_recibo_utc(recibo):
-    fecha_str = recibo.get("receipt_date") or recibo.get("created_at")
-    if not fecha_str:
-        return None
-    try:
-        dt = datetime.fromisoformat(fecha_str.replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc)
-    except Exception:
-        return None
+    # Priorizar siempre created_at o receipt_date reales de emisión
+    for campo in ("created_at", "receipt_date"):
+        fecha_str = recibo.get(campo)
+        if not fecha_str:
+            continue
+        try:
+            dt = datetime.fromisoformat(str(fecha_str).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc)
+        except Exception:
+            continue
+    return None
 
-def borrar_todo():
-    momento_corte = datetime.now(timezone.utc)
-    estado_global["respaldo"] = {
-        "completados": estado_global["completados"].copy(),
-        "cantidades_al_completar": estado_global["cantidades_al_completar"].copy(),
-        "productos_manuales_global": {k: v.copy() for k, v in estado_global["productos_manuales_global"].items()},
-        "notas_tablero": estado_global["notas_tablero"].copy(),
-        "colaboradores": estado_global["colaboradores"].copy(),
-        "num_columnas": estado_global["num_columnas"],
-        "dias_entrega_activos": estado_global["dias_entrega_activos"].copy(),
-        "asignaciones_productos": estado_global["asignaciones_productos"].copy(),
-        "urgentes_activos": estado_global["urgentes_activos"].copy(),
-        "tickets_completados_items": estado_global["tickets_completados_items"].copy(),
-        "titulos_personalizados_tickets": estado_global["titulos_personalizados_tickets"].copy(),
-        "notas_personalizadas_tickets": estado_global["notas_personalizadas_tickets"].copy(),
-        "dias_entrega_tickets": estado_global["dias_entrega_tickets"].copy(),
-        "tipos_entrega_tickets": estado_global["tipos_entrega_tickets"].copy(),
-        "hora_corte_utc": estado_global["hora_corte_utc"],
-        "candado_corte_activo": estado_global.get("candado_corte_activo", False),
-        "tiempos_creacion_manual": estado_global["tiempos_creacion_manual"].copy(),
-        "cantidades_previas_productos": estado_global["cantidades_previas_productos"].copy()
-    }
-    estado_global["hora_corte_utc"] = momento_corte
+def parsear_lineas_productos_manuales(texto_lineas):
+    items = []
+    for raw_line in texto_lineas.splitlines():
+        linea = raw_line.strip()
+        if not linea:
+            continue
+        # Acepta formatos: "3x Fritura con chile", "3 x Fritura", "3 Fritura", o "Fritura con chile"
+        m = re.match(r"^(\d+(?:\.\d+)?)\s*[xX*]?\s+(.+)$", linea)
+        if m:
+            cant = float(m.group(1))
+            cant = int(cant) if cant.is_integer() else cant
+            nombre = m.group(2).strip().upper()
+        else:
+            cant = 1
+            nombre = linea.upper()
+        if nombre and cant > 0:
+            items.append({
+                "item_name": nombre,
+                "quantity": cant,
+                "variant_name": ""
+            })
+    return items
+
+def aplicar_corte_hermetico(momento_corte_utc, limpiar_contenido=True):
+    if momento_corte_utc.tzinfo is None:
+        momento_corte_utc = momento_corte_utc.replace(tzinfo=timezone.utc)
+    else:
+        momento_corte_utc = momento_corte_utc.astimezone(timezone.utc)
+
+    if limpiar_contenido:
+        estado_global["respaldo"] = {
+            "completados": estado_global["completados"].copy(),
+            "cantidades_al_completar": estado_global["cantidades_al_completar"].copy(),
+            "productos_manuales_global": {k: v.copy() for k, v in estado_global["productos_manuales_global"].items()},
+            "tickets_manuales": [dict(t) for t in estado_global["tickets_manuales"]],
+            "notas_tablero": estado_global["notas_tablero"].copy(),
+            "colaboradores": estado_global["colaboradores"].copy(),
+            "num_columnas": estado_global["num_columnas"],
+            "dias_entrega_activos": estado_global["dias_entrega_activos"].copy(),
+            "asignaciones_productos": estado_global["asignaciones_productos"].copy(),
+            "urgentes_activos": estado_global["urgentes_activos"].copy(),
+            "tickets_completados_items": estado_global["tickets_completados_items"].copy(),
+            "titulos_personalizados_tickets": estado_global["titulos_personalizados_tickets"].copy(),
+            "notas_personalizadas_tickets": estado_global["notas_personalizadas_tickets"].copy(),
+            "dias_entrega_tickets": estado_global["dias_entrega_tickets"].copy(),
+            "tipos_entrega_tickets": estado_global["tipos_entrega_tickets"].copy(),
+            "hora_corte_utc": estado_global["hora_corte_utc"],
+            "candado_corte_activo": estado_global.get("candado_corte_activo", False),
+            "tiempos_creacion_manual": estado_global["tiempos_creacion_manual"].copy(),
+            "cantidades_previas_productos": estado_global["cantidades_previas_productos"].copy()
+        }
+        estado_global["completados"].clear()
+        estado_global["cantidades_al_completar"].clear()
+        estado_global["productos_manuales_global"].clear()
+        estado_global["tickets_manuales"].clear()
+        estado_global["asignaciones_productos"].clear()
+        estado_global["urgentes_activos"].clear()
+        estado_global["tickets_completados_items"].clear()
+        estado_global["titulos_personalizados_tickets"].clear()
+        estado_global["notas_personalizadas_tickets"].clear()
+        estado_global["dias_entrega_tickets"].clear()
+        estado_global["tipos_entrega_tickets"].clear()
+        estado_global["notas_tablero"].clear()
+        estado_global["tiempos_creacion_manual"].clear()
+        estado_global["cantidades_previas_productos"].clear()
+        estado_global["descartar_celebracion"] = False
+        estado_global["descartar_celebracion_tickets"] = False
+
+    estado_global["hora_corte_utc"] = momento_corte_utc
     estado_global["candado_corte_activo"] = True
-    estado_global["completados"].clear()
-    estado_global["cantidades_al_completar"].clear()
-    estado_global["productos_manuales_global"].clear()
-    estado_global["asignaciones_productos"].clear()
-    estado_global["urgentes_activos"].clear()
-    estado_global["tickets_completados_items"].clear()
-    estado_global["titulos_personalizados_tickets"].clear()
-    estado_global["notas_personalizadas_tickets"].clear()
-    estado_global["dias_entrega_tickets"].clear()
-    estado_global["tipos_entrega_tickets"].clear()
-    estado_global["notas_tablero"].clear()
-    estado_global["tiempos_creacion_manual"].clear()
-    estado_global["cantidades_previas_productos"].clear()
-    estado_global["descartar_celebracion"] = False
-    estado_global["descartar_celebracion_tickets"] = False
     estado_global["ids_recibos_conocidos"] = set()
     obtener_recibos_hoy_cached.clear()
     disparar_sync()
-    tz_mx = zoneinfo.ZoneInfo("America/Mexico_City")
-    hora_mx_str = momento_corte.astimezone(tz_mx).strftime("%I:%M:%S %p")
-    st.toast(f"Candado activado: solo pedidos posteriores a {hora_mx_str}")
+
+def borrar_todo():
+    momento_corte = datetime.now(timezone.utc)
+    aplicar_corte_hermetico(momento_corte, limpiar_contenido=True)
+    hora_mx_str = momento_corte.astimezone(TZ_MEXICO).strftime("%d/%m %I:%M:%S %p")
+    st.toast(f"Candado sellado: solo pedidos posteriores a {hora_mx_str}")
 
 def restaurar_estado():
     if estado_global["respaldo"]:
         estado_global["completados"] = estado_global["respaldo"]["completados"].copy()
         estado_global["cantidades_al_completar"] = estado_global["respaldo"]["cantidades_al_completar"].copy()
         estado_global["productos_manuales_global"] = {k: v.copy() for k, v in estado_global["respaldo"]["productos_manuales_global"].items()}
+        estado_global["tickets_manuales"] = [dict(t) for t in estado_global["respaldo"].get("tickets_manuales", [])]
         estado_global["notas_tablero"] = estado_global["respaldo"]["notas_tablero"].copy()
         estado_global["colaboradores"] = estado_global["respaldo"]["colaboradores"].copy()
         estado_global["num_columnas"] = estado_global["respaldo"]["num_columnas"]
@@ -770,6 +824,12 @@ st.markdown("""
         color: #ffffff !important;
     }
 
+    /* Transición suave estilo carrusel en lista de ítems de tickets */
+    @keyframes slideItemCarrusel {
+        from { opacity: 0.35; transform: translateY(-6px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
     /* Tarjetas de artículos y botones URGENTE/NORMAL grandes y simétricos en Gestión de Tickets */
     div.element-container:has(.espejo-anchor-hidden) {
         display: none !important;
@@ -784,6 +844,7 @@ st.markdown("""
         align-items: stretch !important;
         margin-bottom: 10px !important;
         gap: 0.5rem !important;
+        animation: slideItemCarrusel 0.28s ease-out;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child {
         width: 73% !important;
@@ -813,6 +874,7 @@ st.markdown("""
         text-align: left !important;
         white-space: normal !important;
         box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35) !important;
+        transition: all 0.25s ease !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button p {
         font-size: 18px !important;
@@ -830,6 +892,7 @@ st.markdown("""
         padding: 14px 10px !important;
         border-radius: 12px !important;
         box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35) !important;
+        transition: all 0.25s ease !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button p {
         font-size: 14px !important;
@@ -902,19 +965,36 @@ def obtener_recibos_hoy():
     else:
         corte_utc = corte_utc.astimezone(timezone.utc)
 
+    candado_activo = estado_global.get("candado_corte_activo", False)
     created_at_min = corte_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
     recibos_crudos = obtener_recibos_hoy_cached(created_at_min)
 
     recibos_filtrados = []
     for recibo in recibos_crudos:
+        # Ignorar tickets cancelados/anulados en Loyverse si existen
+        if recibo.get("cancelled_at"):
+            continue
         dt_recibo = parsear_fecha_recibo_utc(recibo)
-        if dt_recibo is not None:
-            if dt_recibo >= corte_utc:
+        if candado_activo:
+            # Con candado sellado: exigir fecha válida estrictamente posterior al corte
+            if dt_recibo is not None and dt_recibo > corte_utc:
                 recibos_filtrados.append(recibo)
         else:
-            recibos_filtrados.append(recibo)
+            if dt_recibo is not None:
+                if dt_recibo >= corte_utc:
+                    recibos_filtrados.append(recibo)
+            else:
+                recibos_filtrados.append(recibo)
 
-    return recibos_filtrados
+    # Incorporar tickets creados manualmente fuera de Loyverse
+    tickets_manuales_filtrados = []
+    for t_man in estado_global.get("tickets_manuales", []):
+        dt_man = parsear_fecha_recibo_utc(t_man)
+        if candado_activo and dt_man is not None and dt_man <= corte_utc:
+            continue
+        tickets_manuales_filtrados.append(t_man)
+
+    return recibos_filtrados + tickets_manuales_filtrados
 
 # ==========================================
 # 5. RENDERIZADO PRINCIPAL CON FRAGMENTO Y VERSION_SYNC
@@ -947,13 +1027,14 @@ def renderizar_aplicacion():
         if ping_actual > st.session_state.get("ultimo_sonido_reproducido_local", 0):
             st.session_state.ultimo_sonido_reproducido_local = ping_actual
             reproducir_alerta_nuevo_pedido()
-            st.toast("Nuevo pedido recibido de Loyverse")
+            st.toast("Nuevo pedido recibido")
 
     if recibos:
         for recibo in recibos:
-            dt_recibo = parsear_fecha_recibo_utc(recibo)
-            if dt_recibo and (ultima_hora_loyverse_utc is None or dt_recibo > ultima_hora_loyverse_utc):
-                ultima_hora_loyverse_utc = dt_recibo
+            if not recibo.get("es_manual"):
+                dt_recibo = parsear_fecha_recibo_utc(recibo)
+                if dt_recibo and (ultima_hora_loyverse_utc is None or dt_recibo > ultima_hora_loyverse_utc):
+                    ultima_hora_loyverse_utc = dt_recibo
 
             for item in recibo.get("line_items", []):
                 nombre = item.get("item_name", "Producto")
@@ -1011,16 +1092,15 @@ def renderizar_aplicacion():
         elif cant_actual < cantidad_anterior:
             estado_global["cantidades_previas_productos"][prod] = cant_actual
 
-    tz_mexico = zoneinfo.ZoneInfo("America/Mexico_City")
     if ultima_hora_loyverse_utc:
-        hora_sync_loyverse = ultima_hora_loyverse_utc.astimezone(tz_mexico).strftime("%H:%M:%S")
+        hora_sync_loyverse = ultima_hora_loyverse_utc.astimezone(TZ_MEXICO).strftime("%H:%M:%S")
     else:
         hora_sync_loyverse = "SIN RECIBOS"
 
     candado_html = ""
     if estado_global.get("candado_corte_activo"):
-        hora_corte_mx = estado_global["hora_corte_utc"].astimezone(tz_mexico).strftime("%I:%M %p")
-        candado_html = f'<span class="candado-badge-inline" title="Candado activo: solo recibe pedidos posteriores a esta hora"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> DESDE {hora_corte_mx}</span>'
+        hora_corte_mx = estado_global["hora_corte_utc"].astimezone(TZ_MEXICO).strftime("%d/%m %I:%M %p")
+        candado_html = f'<span class="candado-badge-inline" title="Candado sellado: solo recibe pedidos posteriores a esta fecha y hora"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> DESDE {hora_corte_mx}</span>'
 
     for prod, cant_total in conteo_productos.items():
         if prod in estado_global["completados"] and prod not in infinitos_activos:
@@ -1032,7 +1112,7 @@ def renderizar_aplicacion():
     if "num_campos_colab" not in st.session_state:
         st.session_state.num_campos_colab = max(6, len(estado_global["colaboradores"]))
 
-    ahora_mexico = datetime.now(tz_mexico)
+    ahora_mexico = datetime.now(TZ_MEXICO)
     hora_mexico_12h = ahora_mexico.strftime("%I:%M:%S %p")
 
     piezas_totales = sum([1 if p in infinitos_activos else c for p, c in conteo_productos.items()])
@@ -1270,6 +1350,7 @@ def renderizar_aplicacion():
                 def renderizar_bloque_ticket(recibo, ticket_id, completado=False):
                     receipt_number = recibo.get("receipt_number", "S/N")
                     created_at_str = recibo.get("receipt_date") or recibo.get("created_at", "")
+                    es_ticket_manual = bool(recibo.get("es_manual", False))
                     
                     customer_name = None
                     if recibo.get("customer_name"):
@@ -1293,7 +1374,8 @@ def renderizar_aplicacion():
                     
                     titulo_custom = estado_global["titulos_personalizados_tickets"].get(ticket_id)
                     titulo_principal = titulo_custom if titulo_custom else (customer_name.upper() if customer_name else f"TICKET {receipt_number}")
-                    sub_detalle = f"TICKET #{receipt_number} {f'· CLIENTE: {customer_name.upper()}' if customer_name else '· VENTA GENERAL'}"
+                    etiqueta_origen = " · PEDIDO MANUAL" if es_ticket_manual else ""
+                    sub_detalle = f"TICKET #{receipt_number} {f'· CLIENTE: {customer_name.upper()}' if customer_name else '· VENTA GENERAL'}{etiqueta_origen}"
                     
                     dia_asignado = estado_global["dias_entrega_tickets"].get(ticket_id)
                     if dia_asignado in ESTILOS_DIAS:
@@ -1309,6 +1391,8 @@ def renderizar_aplicacion():
                         acento_lateral = "#34c759" if completado else "#38bdf8"
                         badge_dia_html = '<span style="background: rgba(255,255,255,0.06); color: #9ca3af; padding: 4px 10px; border-radius: 7px; font-size: 10px; font-weight: 800; border: 1px solid rgba(255,255,255,0.1);">SIN DÍA</span>'
                         borde_tarjeta = "1px solid rgba(255,255,255,0.12)"
+
+                    badge_manual_html = '<span style="background: rgba(168, 85, 247, 0.22); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.5); padding: 4px 9px; border-radius: 7px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.4px;">MANUAL</span>' if es_ticket_manual else ""
 
                     tipo_entrega_raw = estado_global["tipos_entrega_tickets"].get(ticket_id, "PEDIDO EN RUTA")
                     if tipo_entrega_raw in ("ENTREGA LOCAL", "PASAR A RECOGER"):
@@ -1326,7 +1410,7 @@ def renderizar_aplicacion():
 
                     try:
                         dt_ticket = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
-                        hora_ticket = dt_ticket.astimezone(tz_mexico).strftime("%I:%M %p")
+                        hora_ticket = dt_ticket.astimezone(TZ_MEXICO).strftime("%I:%M %p")
                     except Exception:
                         hora_ticket = "---"
 
@@ -1352,7 +1436,7 @@ def renderizar_aplicacion():
                     bg_card = "linear-gradient(135deg, #162033 0%, #0f172a 100%)" if not completado else "linear-gradient(135deg, #0d241c 0%, #091511 100%)"
                     
                     with st.container():
-                        st.markdown(f'<div style="background: {bg_card}; border: {borde_tarjeta}; border-left: 5px solid {acento_lateral}; border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 46px; height: 46px; border-radius: 12px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 17.5px; letter-spacing: 0.5px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #94a3b8; font-size: 11px; margin-top: 3px; letter-spacing: 0.3px;">{sub_detalle} · <span style="color: #cbd5e1;">{hora_ticket}</span></div>{nota_banner_html}</div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_progreso_html}{badge_modalidad_html}{badge_dia_html}</div></div></div>', unsafe_allow_html=True)
+                        st.markdown(f'<div style="background: {bg_card}; border: {borde_tarjeta}; border-left: 5px solid {acento_lateral}; border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);"><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 46px; height: 46px; border-radius: 12px; background: {bg_icono_pedido}; border: 1.5px solid {color_icono_pedido}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">{icono_svg_pedido}</div><div><div style="font-weight: 900; color: {"#34c759" if completado else "#ffffff"}; font-size: 17.5px; letter-spacing: 0.5px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div><div style="font-weight: 700; color: #94a3b8; font-size: 11px; margin-top: 3px; letter-spacing: 0.3px;">{sub_detalle} · <span style="color: #cbd5e1;">{hora_ticket}</span></div>{nota_banner_html}</div></div><div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_manual_html}{badge_progreso_html}{badge_modalidad_html}{badge_dia_html}</div></div></div>', unsafe_allow_html=True)
 
                         opciones_dias = ["SIN ASIGNAR"] + dias_activos
                         if dia_asignado and dia_asignado not in opciones_dias:
@@ -1417,6 +1501,10 @@ def renderizar_aplicacion():
                                     st.toast("Datos del pedido guardados")
                                     st.rerun()
 
+                        # Preparar artículos con orden tipo carrusel: pendientes arriba, terminados abajo
+                        items_pendientes_ticket = []
+                        items_terminados_ticket = []
+
                         for idx_item, item in enumerate(line_items):
                             nombre = item.get("item_name", "Producto")
                             cantidad = item.get("quantity", 0)
@@ -1429,11 +1517,30 @@ def renderizar_aplicacion():
 
                             var_str = f" ({variante})" if variante and variante != "Default" and str(variante).strip() else ""
                             nombre_completo = f"{nombre}{var_str}"
-
                             cant_num = int(cantidad) if float(cantidad).is_integer() else cantidad
                             item_key_uid = f"{ticket_id}_{idx_item}_{nombre_completo}"
-                            
                             esta_listo = item_key_uid in estado_global["tickets_completados_items"]
+
+                            dato_item = (idx_item, nombre_completo, cant_num, item_key_uid, esta_listo)
+                            if esta_listo:
+                                items_terminados_ticket.append(dato_item)
+                            else:
+                                items_pendientes_ticket.append(dato_item)
+
+                        items_ordenados_carrusel = items_pendientes_ticket + items_terminados_ticket
+                        mostro_separador_carrusel = False
+
+                        for idx_item, nombre_completo, cant_num, item_key_uid, esta_listo in items_ordenados_carrusel:
+                            if esta_listo and items_pendientes_ticket and not mostro_separador_carrusel:
+                                mostro_separador_carrusel = True
+                                st.markdown("""
+                                    <div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;">
+                                        <div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.35);"></div>
+                                        <span style="font-size: 9.5px; font-weight: 900; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE TICKET</span>
+                                        <div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.35);"></div>
+                                    </div>
+                                """, unsafe_allow_html=True)
+
                             es_urgente_prod = nombre_completo in estado_global["urgentes_activos"]
                             colab_asignado_tablero = estado_global["asignaciones_productos"].get(nombre_completo)
                             tiempo_creacion = estado_global["tiempos_creacion_manual"].get(nombre_completo, 0)
@@ -1526,6 +1633,97 @@ def renderizar_aplicacion():
     # ==========================================
     elif st.session_state.vista_local == "AJUSTES":
         st.markdown("### AJUSTES Y CONFIGURACIÓN")
+        st.markdown("---")
+
+        # CREAR Y ADMINISTRAR TICKETS MANUALES (FUERA DE LOYVERSE)
+        st.markdown("""
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+                <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #ffffff;">TICKETS MANUALES (FUERA DE LOYVERSE)</h4>
+            </div>
+            <p style="color: #9ca3af; font-size: 11px; margin-bottom: 8px;">Crea pedidos externos (WhatsApp, teléfono o directos). Se reflejan automáticamente tanto en Gestión de Tickets como en el Tablero de Producción.</p>
+        """, unsafe_allow_html=True)
+
+        dias_activos_cfg = estado_global.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"])
+        with st.form("form_crear_ticket_manual", clear_on_submit=True):
+            col_tm1, col_tm2 = st.columns(2)
+            with col_tm1:
+                cliente_tm = st.text_input("Nombre o alias del cliente:", placeholder="Ej. TIENDA LA ESPERANZA")
+            with col_tm2:
+                dia_tm = st.selectbox("Día de entrega:", options=["SIN ASIGNAR"] + dias_activos_cfg)
+
+            col_tm3, col_tm4 = st.columns(2)
+            with col_tm3:
+                modalidad_tm = st.selectbox("Modalidad de entrega:", options=["PEDIDO EN RUTA", "PASAR A RECOGER"])
+            with col_tm4:
+                nota_tm = st.text_input("Nota especial (opcional):", placeholder="Ej. ENTREGAR ANTES DE LAS 2 PM")
+
+            productos_tm_txt = st.text_area(
+                "Productos del pedido (uno por renglón, ej. 3x Fritura con chile):",
+                placeholder="3x Fritura con chile\n2x Fritura de cuadro\n1x Cacahuate japonés",
+                height=110
+            )
+            btn_crear_ticket_manual = st.form_submit_button("CREAR TICKET MANUAL", use_container_width=True)
+
+            if btn_crear_ticket_manual:
+                items_parseados = parsear_lineas_productos_manuales(productos_tm_txt)
+                if not cliente_tm.strip():
+                    st.warning("Escribe el nombre o alias del cliente.")
+                elif not items_parseados:
+                    st.warning("Agrega al menos un producto válido (ejemplo: 2x Fritura con chile).")
+                else:
+                    nuevo_id_tm = f"manual_{int(time.time() * 1000)}"
+                    folio_tm = f"M-{len(estado_global['tickets_manuales']) + 1:02d}"
+                    ahora_utc_tm = datetime.now(timezone.utc)
+                    nombre_cli_upper = cliente_tm.strip().upper()
+                    nota_tm_upper = nota_tm.strip().upper()
+
+                    nuevo_recibo_manual = {
+                        "id": nuevo_id_tm,
+                        "receipt_number": folio_tm,
+                        "customer_name": nombre_cli_upper,
+                        "created_at": ahora_utc_tm.isoformat(),
+                        "receipt_date": ahora_utc_tm.isoformat(),
+                        "note": nota_tm_upper,
+                        "line_items": items_parseados,
+                        "es_manual": True
+                    }
+                    estado_global["tickets_manuales"].append(nuevo_recibo_manual)
+                    estado_global["titulos_personalizados_tickets"][nuevo_id_tm] = nombre_cli_upper
+                    if nota_tm_upper:
+                        estado_global["notas_personalizadas_tickets"][nuevo_id_tm] = nota_tm_upper
+                    if dia_tm != "SIN ASIGNAR":
+                        estado_global["dias_entrega_tickets"][nuevo_id_tm] = dia_tm
+                    estado_global["tipos_entrega_tickets"][nuevo_id_tm] = modalidad_tm
+                    estado_global["descartar_celebracion"] = False
+                    estado_global["descartar_celebracion_tickets"] = False
+                    disparar_sync()
+                    st.toast(f"Ticket manual {folio_tm} creado")
+                    st.rerun()
+
+        if estado_global.get("tickets_manuales"):
+            for idx_tm, t_man_item in enumerate(list(estado_global["tickets_manuales"])):
+                tm_id = t_man_item["id"]
+                tm_folio = t_man_item.get("receipt_number", "M-00")
+                tm_cli = estado_global["titulos_personalizados_tickets"].get(tm_id, t_man_item.get("customer_name", "CLIENTE"))
+                tm_items = t_man_item.get("line_items", [])
+                resumen_it_tm = ", ".join([f"{it['quantity']}x {it['item_name']}" for it in tm_items])
+
+                with st.expander(f"Ticket Manual #{tm_folio} · {tm_cli}"):
+                    st.caption(f"Artículos: {resumen_it_tm}")
+                    if st.button("Eliminar ticket manual", key=f"del_tm_{tm_id}", use_container_width=True):
+                        estado_global["tickets_manuales"] = [t for t in estado_global["tickets_manuales"] if t.get("id") != tm_id]
+                        estado_global["titulos_personalizados_tickets"].pop(tm_id, None)
+                        estado_global["notas_personalizadas_tickets"].pop(tm_id, None)
+                        estado_global["dias_entrega_tickets"].pop(tm_id, None)
+                        estado_global["tipos_entrega_tickets"].pop(tm_id, None)
+                        estado_global["tickets_completados_items"] = {
+                            k for k in estado_global["tickets_completados_items"] if not k.startswith(f"{tm_id}_")
+                        }
+                        disparar_sync()
+                        st.toast("Ticket manual eliminado")
+                        st.rerun()
+
         st.markdown("---")
 
         st.markdown("""
@@ -1797,9 +1995,42 @@ def renderizar_aplicacion():
 
         st.markdown("---")
 
+        # CANDADO HERMÉTICO Y FILTRO MANUAL DE FECHA Y HORA
+        st.markdown("""
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #ffffff;">CANDADO Y FILTRO DE FECHA / HORA</h4>
+            </div>
+            <p style="color: #9ca3af; font-size: 11px; margin-bottom: 8px;">Bloquea herméticamente cualquier pedido anterior a la fecha y hora configuradas (Hora México).</p>
+        """, unsafe_allow_html=True)
+
+        corte_actual_mx = estado_global["hora_corte_utc"].astimezone(TZ_MEXICO)
+        estado_candado_txt = "SELLADO (ESTRICTO)" if estado_global.get("candado_corte_activo") else "DESDE INICIO DEL DÍA"
+        st.markdown(f"""
+            <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(251, 191, 36, 0.4); border-radius: 9px; padding: 8px 12px; margin-bottom: 10px; font-size: 11.5px; font-weight: 800; color: #fcd34d;">
+                ESTADO DEL CANDADO: {estado_candado_txt} · RECIBIENDO PEDIDOS POSTERIORES A: {corte_actual_mx.strftime('%d/%m/%Y %I:%M:%S %p')}
+            </div>
+        """, unsafe_allow_html=True)
+
+        with st.form("form_filtro_fecha_hora_corte"):
+            col_fh1, col_fh2 = st.columns(2)
+            with col_fh1:
+                fecha_corte_input = st.date_input("Fecha mínima (México):", value=corte_actual_mx.date())
+            with col_fh2:
+                hora_corte_input = st.time_input("Hora mínima (México):", value=corte_actual_mx.time().replace(microsecond=0))
+
+            limpiar_al_aplicar = st.checkbox("Limpiar también el tablero y los tickets actuales al sellar", value=False)
+            btn_sellar_filtro_fh = st.form_submit_button("SELLAR CANDADO CON ESTA FECHA Y HORA", use_container_width=True)
+
+            if btn_sellar_filtro_fh:
+                dt_mx_nuevo = datetime.combine(fecha_corte_input, hora_corte_input).replace(tzinfo=TZ_MEXICO)
+                aplicar_corte_hermetico(dt_mx_nuevo.astimezone(timezone.utc), limpiar_contenido=limpiar_al_aplicar)
+                st.toast(f"Candado sellado desde {dt_mx_nuevo.strftime('%d/%m/%Y %I:%M %p')}")
+                st.rerun()
+
         col_res1, col_res2 = st.columns(2)
         with col_res1:
-            if st.button("Limpiar tablero", use_container_width=True):
+            if st.button("Limpiar tablero (Ahora)", use_container_width=True):
                 borrar_todo()
                 st.rerun()
         with col_res2:
