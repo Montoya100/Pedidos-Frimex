@@ -825,12 +825,15 @@ st.markdown("""
     }
 
     /* ==========================================
-       PROTOTIPO UI TARJETA TICKET (CABECERA AZUL + CÁPSULA FLOTANTE + CUERPO CLARO)
+       PROTOTIPO UI TARJETA TICKET (CABECERA AZUL + CÁPSULA FLOTANTE DE ETIQUETAS)
        ========================================== */
+    .ticket-proto-wrapper {
+        margin-bottom: 10px;
+    }
     .ticket-proto-header-blue {
         background: linear-gradient(145deg, #0077ed 0%, #0284c7 100%);
         border-radius: 22px 22px 14px 14px;
-        padding: 16px 18px 28px 18px;
+        padding: 16px 18px 26px 18px;
         color: #ffffff;
         box-shadow: 0 10px 24px rgba(2, 132, 199, 0.35);
         position: relative;
@@ -839,7 +842,7 @@ st.markdown("""
     .ticket-proto-header-completed {
         background: linear-gradient(145deg, #059669 0%, #047857 100%);
         border-radius: 22px 22px 14px 14px;
-        padding: 16px 18px 28px 18px;
+        padding: 16px 18px 26px 18px;
         color: #ffffff;
         box-shadow: 0 10px 24px rgba(5, 150, 105, 0.3);
         position: relative;
@@ -849,46 +852,45 @@ st.markdown("""
         border: 2px solid #fbbf24 !important;
         box-shadow: 0 10px 26px rgba(251, 191, 36, 0.28) !important;
     }
-
-    /* Cápsula flotante selector de días */
-    div.element-container:has(.capsula-dias-anchor) {
-        display: none !important;
-        height: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
+    .ticket-capsula-dias-pill {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 6px 10px;
+        margin: -18px 12px 0 12px;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.35);
+        border: 1px solid #e2e8f0;
+        position: relative;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        gap: 6px;
+        flex-wrap: nowrap;
     }
-    div[data-testid="stHorizontalBlock"]:has(.capsula-dias-anchor) {
-        background: #ffffff !important;
-        border-radius: 18px !important;
-        padding: 6px 8px !important;
-        margin: -20px 10px 10px 10px !important;
-        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.35) !important;
-        border: 1px solid #e2e8f0 !important;
-        position: relative !important;
-        z-index: 10 !important;
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        gap: 4px !important;
+    .dia-chip-base {
+        flex: 1;
+        text-align: center;
+        padding: 5px 6px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.4px;
+        background: #f1f5f9;
+        color: #64748b;
+        border: 1px solid #e2e8f0;
+        white-space: nowrap;
     }
-    div[data-testid="stHorizontalBlock"]:has(.capsula-dias-anchor) > div[data-testid="column"] {
-        flex: 1 1 0% !important;
-        min-width: 0 !important;
-        margin-bottom: 0 !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.capsula-dias-anchor) button {
-        border-radius: 12px !important;
-        height: 36px !important;
-        min-height: 36px !important;
-        font-size: 11px !important;
-        font-weight: 900 !important;
-        box-shadow: none !important;
-        transition: all 0.2s ease !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.capsula-dias-anchor) button p {
-        font-size: 11px !important;
-        font-weight: 900 !important;
+    .dia-chip-activo {
+        flex: 1;
+        text-align: center;
+        padding: 5px 6px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.4px;
+        color: #ffffff;
+        box-shadow: 0 3px 10px rgba(0, 119, 237, 0.4);
+        white-space: nowrap;
     }
 
     /* Botón de Popover unificado por ticket */
@@ -921,9 +923,9 @@ st.markdown("""
     }
     div.element-container:has(.pin-btn-anchor) + div.element-container button {
         border-radius: 11px !important;
-        height: 32px !important;
-        min-height: 32px !important;
-        font-size: 10.5px !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        font-size: 11px !important;
         font-weight: 900 !important;
     }
 
@@ -1554,103 +1556,63 @@ def renderizar_aplicacion():
                     if es_fijado:
                         clase_hdr_proto += " ticket-proto-header-pinned"
 
+                    # Cápsula flotante con etiquetitas compactas: color neutro base y solo colorido el día asignado
+                    dias_capsula_chips = []
+                    for d_cap in dias_activos:
+                        etiqueta_cap = ABREV_DIAS.get(d_cap, d_cap[:3])
+                        if d_cap == dia_asignado:
+                            bg_d_chip, _ = ESTILOS_DIAS.get(d_cap, ("#0077ed", "#60a5fa"))
+                            dias_capsula_chips.append(f'<span class="dia-chip-activo" style="background: {bg_d_chip};">{etiqueta_cap}</span>')
+                        else:
+                            dias_capsula_chips.append(f'<span class="dia-chip-base">{etiqueta_cap}</span>')
+
+                    if not dia_asignado:
+                        dias_capsula_chips.append('<span class="dia-chip-activo" style="background: #475569;">SIN DÍA</span>')
+                    else:
+                        dias_capsula_chips.append('<span class="dia-chip-base">SIN DÍA</span>')
+
+                    capsula_html = f'<div class="ticket-capsula-dias-pill">{"".join(dias_capsula_chips)}</div>'
+
+                    # HTML sin indentación inicial para evitar que Streamlit lo interprete como bloque de código plano
+                    tarjeta_cliente_html = (
+                        f'<div class="ticket-proto-wrapper">'
+                        f'<div class="{clase_hdr_proto}">'
+                        f'<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">'
+                        f'<div style="display: flex; align-items: center; gap: 12px;">'
+                        f'<div style="width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">{icono_svg_pedido}</div>'
+                        f'<div>'
+                        f'<div style="font-weight: 900; color: #ffffff; font-size: 18px; letter-spacing: 0.4px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div>'
+                        f'<div style="font-weight: 700; color: rgba(255, 255, 255, 0.88); font-size: 11px; margin-top: 3px;">{sub_detalle} · {hora_ticket}</div>'
+                        f'{nota_banner_html}'
+                        f'</div>'
+                        f'</div>'
+                        f'<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">'
+                        f'{badge_fijado_html}{badge_manual_html}{badge_progreso_html}{badge_modalidad_html}'
+                        f'</div>'
+                        f'</div>'
+                        f'</div>'
+                        f'{capsula_html}'
+                        f'</div>'
+                    )
+
                     with st.container():
-                        # 1. TARJETA AZUL SUPERIOR CON DATOS DEL CLIENTE
-                        st.markdown(f"""
-                            <div class="{clase_hdr_proto}">
-                                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
-                                    <div style="display: flex; align-items: center; gap: 12px;">
-                                        <div style="width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                            {icono_svg_pedido}
-                                        </div>
-                                        <div>
-                                            <div style="font-weight: 900; color: #ffffff; font-size: 18px; letter-spacing: 0.4px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div>
-                                            <div style="font-weight: 700; color: rgba(255, 255, 255, 0.88); font-size: 11px; margin-top: 3px;">{sub_detalle} · {hora_ticket}</div>
-                                            {nota_banner_html}
-                                        </div>
-                                    </div>
-                                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                        {badge_fijado_html}
-                                        {badge_manual_html}
-                                        {badge_progreso_html}
-                                        {badge_modalidad_html}
-                                    </div>
-                                </div>
-                            </div>
-                        """, unsafe_allow_html=True)
+                        st.markdown(tarjeta_cliente_html, unsafe_allow_html=True)
 
-                        # 2. CÁPSULA FLOTANTE PARA SELECCIONAR DÍAS DE ENTREGA
-                        dias_capsula = dias_activos + ["SIN DÍA"]
-                        cols_capsula = st.columns(len(dias_capsula))
-                        for idx_cap, d_cap in enumerate(dias_capsula):
-                            with cols_capsula[idx_cap]:
-                                es_dia_sel = (d_cap == dia_asignado) or (d_cap == "SIN DÍA" and not dia_asignado)
-                                etiqueta_cap = ABREV_DIAS.get(d_cap, "SIN DÍA")
-                                bg_cap = "#0077ed" if es_dia_sel else "#f8fafc"
-                                txt_cap = "#ffffff" if es_dia_sel else "#334155"
-                                brd_cap = "#0077ed" if es_dia_sel else "#e2e8f0"
-                                cap_cls = f"cap-btn-{ticket_id}-{idx_cap}"
-                                anchor_cap_html = '<div class="capsula-dias-anchor"></div>' if idx_cap == 0 else ""
-
-                                st.markdown(f"""
-                                    {anchor_cap_html}
-                                    <style>
-                                        div.element-container:has(.{cap_cls}) + div.element-container button {{
-                                            background-color: {bg_cap} !important;
-                                            background: {bg_cap} !important;
-                                            color: {txt_cap} !important;
-                                            border: 1.5px solid {brd_cap} !important;
-                                        }}
-                                        div.element-container:has(.{cap_cls}) + div.element-container button p {{
-                                            color: {txt_cap} !important;
-                                        }}
-                                    </style>
-                                    <div class="espejo-anchor-hidden {cap_cls}"></div>
-                                """, unsafe_allow_html=True)
-
-                                if st.button(etiqueta_cap, key=f"btn_cap_dia_{ticket_id}_{d_cap}", use_container_width=True):
-                                    if d_cap == "SIN DÍA":
-                                        estado_global["dias_entrega_tickets"].pop(ticket_id, None)
-                                    else:
-                                        estado_global["dias_entrega_tickets"][ticket_id] = d_cap
-                                    disparar_sync()
-                                    st.rerun()
-
-                        # 3. CONTENEDOR BLANCO ESTILO TARJETA MÓVIL PARA CONTENIDO DEL PEDIDO
-                        st.markdown("""
-                            <div style="background: #f8fafc; border-radius: 18px; padding: 12px 12px 6px 12px; margin-top: 2px; border: 1px solid #e2e8f0; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding: 0 4px;">
-                                    <span style="font-size: 11px; font-weight: 900; color: #0077ed; letter-spacing: 0.6px; text-transform: uppercase;">ARTÍCULOS DEL PEDIDO</span>
-                                    <span style="font-size: 10.5px; font-weight: 800; color: #64748b;">TOCA PARA COMPLETAR</span>
-                                </div>
-                            </div>
-                        """, unsafe_allow_html=True)
-
-                        # Barra de acciones rápidas: Fijar arriba + Configurar Pedido
+                        # Barra de acciones rápidas: Fijar arriba + Configurar Pedido (donde se elige el día)
                         col_act1, col_act2 = st.columns([0.34, 0.66])
                         with col_act1:
                             pin_cls = f"pin-btn-{ticket_id}"
                             bg_pin = "#f59e0b" if es_fijado else "#f1f5f9"
                             txt_pin = "#ffffff" if es_fijado else "#0f172a"
                             brd_pin = "#d97706" if es_fijado else "#cbd5e1"
-                            st.markdown(f"""
-                                <style>
-                                    div.element-container:has(.{pin_cls}) + div.element-container button {{
-                                        background-color: {bg_pin} !important;
-                                        background: {bg_pin} !important;
-                                        color: {txt_pin} !important;
-                                        border: 1.5px solid {brd_pin} !important;
-                                        height: 38px !important;
-                                        min-height: 38px !important;
-                                        border-radius: 12px !important;
-                                    }}
-                                    div.element-container:has(.{pin_cls}) + div.element-container button p {{
-                                        color: {txt_pin} !important;
-                                        font-size: 11.5px !important;
-                                    }}
-                                </style>
-                                <div class="pin-btn-anchor {pin_cls}"></div>
-                            """, unsafe_allow_html=True)
+                            st.markdown(
+                                f'<style>'
+                                f'div.element-container:has(.{pin_cls}) + div.element-container button {{ background-color: {bg_pin} !important; background: {bg_pin} !important; color: {txt_pin} !important; border: 1.5px solid {brd_pin} !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}'
+                                f'div.element-container:has(.{pin_cls}) + div.element-container button p {{ color: {txt_pin} !important; font-size: 11.5px !important; }}'
+                                f'</style>'
+                                f'<div class="pin-btn-anchor {pin_cls}"></div>',
+                                unsafe_allow_html=True
+                            )
                             lbl_pin = "FIJADO ARRIBA" if es_fijado else "FIJAR TICKET"
                             if st.button(lbl_pin, key=f"btn_pin_{ticket_id}", use_container_width=True):
                                 alternar_fijar_ticket(ticket_id)
@@ -1752,13 +1714,7 @@ def renderizar_aplicacion():
                         for idx_item, nombre_completo, cant_num, item_key_uid, esta_listo in items_ordenados_carrusel:
                             if esta_listo and items_pendientes_ticket and not mostro_separador_carrusel:
                                 mostro_separador_carrusel = True
-                                st.markdown("""
-                                    <div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;">
-                                        <div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.45);"></div>
-                                        <span style="font-size: 9.5px; font-weight: 900; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE TICKET</span>
-                                        <div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.45);"></div>
-                                    </div>
-                                """, unsafe_allow_html=True)
+                                st.markdown('<div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.45);"></div><span style="font-size: 9.5px; font-weight: 900; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE TICKET</span><div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.45);"></div></div>', unsafe_allow_html=True)
 
                             es_urgente_prod = nombre_completo in estado_global["urgentes_activos"]
                             colab_asignado_tablero = estado_global["asignaciones_productos"].get(nombre_completo)
@@ -1816,9 +1772,7 @@ def renderizar_aplicacion():
                                     alternar_urgente(nombre_completo)
                                     st.rerun()
 
-                        st.markdown("""
-                            <div style="border-bottom: 2px dashed rgba(56, 189, 248, 0.3); margin: 18px 0 20px 0;"></div>
-                        """, unsafe_allow_html=True)
+                        st.markdown('<div style="border-bottom: 2px dashed rgba(56, 189, 248, 0.3); margin: 18px 0 20px 0;"></div>', unsafe_allow_html=True)
 
                 if tickets_pendientes_lista:
                     st.markdown('<div id="seccion-pendientes-tickets"></div>', unsafe_allow_html=True)
@@ -1846,16 +1800,7 @@ def renderizar_aplicacion():
                         renderizar_bloque_ticket(recibo, ticket_id, completado=True)
 
                 # Botón FAB flotante con conteo de tickets pendientes
-                st.markdown(f"""
-                    <a href="#ancla-tickets-top" class="fab-pendientes-floating" title="Ir arriba a los tickets pendientes">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
-                            <rect x="9" y="3" width="6" height="4" rx="1"></rect>
-                        </svg>
-                        <span>PENDIENTES</span>
-                        <span class="fab-badge-count">{total_tickets_pendientes_global}</span>
-                    </a>
-                """, unsafe_allow_html=True)
+                st.markdown(f'<a href="#ancla-tickets-top" class="fab-pendientes-floating" title="Ir arriba a los tickets pendientes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect></svg><span>PENDIENTES</span><span class="fab-badge-count">{total_tickets_pendientes_global}</span></a>', unsafe_allow_html=True)
 
         else:
             st.info("Sin tickets en este periodo.")
