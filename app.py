@@ -825,39 +825,45 @@ st.markdown("""
     }
 
     /* ==========================================
-       PROTOTIPO UI TARJETA TICKET (CABECERA AZUL + CÁPSULA FLOTANTE DE ETIQUETAS)
+       TARJETA COMPLETA UNIFICADA POR TICKET (CABECERA AZUL + CÁPSULA + CUERPO BLANCO)
        ========================================== */
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) {
+        background: #ffffff !important;
+        border-radius: 24px !important;
+        border: 1.5px solid #e2e8f0 !important;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42) !important;
+        padding: 0 14px 14px 14px !important;
+        margin-bottom: 18px !important;
+        overflow: hidden !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-pinned-anchor) {
+        border: 2.5px solid #fbbf24 !important;
+        box-shadow: 0 14px 34px rgba(251, 191, 36, 0.32) !important;
+    }
+
     .ticket-proto-wrapper {
-        margin-bottom: 10px;
+        margin: 0 -14px 8px -14px;
     }
     .ticket-proto-header-blue {
         background: linear-gradient(145deg, #0077ed 0%, #0284c7 100%);
         border-radius: 22px 22px 14px 14px;
         padding: 16px 18px 26px 18px;
         color: #ffffff;
-        box-shadow: 0 10px 24px rgba(2, 132, 199, 0.35);
         position: relative;
-        border: 1px solid rgba(255, 255, 255, 0.25);
     }
     .ticket-proto-header-completed {
         background: linear-gradient(145deg, #059669 0%, #047857 100%);
         border-radius: 22px 22px 14px 14px;
         padding: 16px 18px 26px 18px;
         color: #ffffff;
-        box-shadow: 0 10px 24px rgba(5, 150, 105, 0.3);
         position: relative;
-        border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-    .ticket-proto-header-pinned {
-        border: 2px solid #fbbf24 !important;
-        box-shadow: 0 10px 26px rgba(251, 191, 36, 0.28) !important;
     }
     .ticket-capsula-dias-pill {
         background: #ffffff;
         border-radius: 16px;
         padding: 6px 10px;
-        margin: -18px 12px 0 12px;
-        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.35);
+        margin: -18px 14px 0 14px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
         border: 1px solid #e2e8f0;
         position: relative;
         z-index: 10;
@@ -889,15 +895,15 @@ st.markdown("""
         font-weight: 900;
         letter-spacing: 0.4px;
         color: #ffffff;
-        box-shadow: 0 3px 10px rgba(0, 119, 237, 0.4);
+        box-shadow: 0 3px 10px rgba(0, 119, 237, 0.35);
         white-space: nowrap;
     }
 
-    /* Botón de Popover unificado por ticket */
-    div[data-testid="stPopover"] {
-        margin-bottom: 8px !important;
+    /* Botón de Popover unificado dentro de la tarjeta blanca */
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) div[data-testid="stPopover"] {
+        margin-bottom: 6px !important;
     }
-    div[data-testid="stPopover"] > button {
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) div[data-testid="stPopover"] > button {
         background: #f1f5f9 !important;
         color: #0f172a !important;
         border: 1.5px solid #cbd5e1 !important;
@@ -908,9 +914,9 @@ st.markdown("""
         font-size: 11.5px !important;
         letter-spacing: 0.4px !important;
         width: 100% !important;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+        box-shadow: none !important;
     }
-    div[data-testid="stPopover"] > button:hover {
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) div[data-testid="stPopover"] > button:hover {
         background: #e2e8f0 !important;
         border-color: #0077ed !important;
         color: #0077ed !important;
@@ -922,11 +928,12 @@ st.markdown("""
         height: 0 !important;
     }
     div.element-container:has(.pin-btn-anchor) + div.element-container button {
-        border-radius: 11px !important;
+        border-radius: 12px !important;
         height: 38px !important;
         min-height: 38px !important;
         font-size: 11px !important;
         font-weight: 900 !important;
+        box-shadow: none !important;
     }
 
     /* Transición suave estilo carrusel en lista de ítems de tickets */
@@ -935,7 +942,7 @@ st.markdown("""
         to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Tarjetas de artículos y botones URGENTE/NORMAL grandes y simétricos en Gestión de Tickets */
+    /* Tarjetas de artículos y botones URGENTE/NORMAL grandes y simétricos dentro de la tarjeta */
     div.element-container:has(.espejo-anchor-hidden) {
         display: none !important;
         margin: 0 !important;
@@ -972,17 +979,17 @@ st.markdown("""
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button {
         height: 100% !important;
-        min-height: 66px !important;
-        padding: 14px 16px !important;
+        min-height: 64px !important;
+        padding: 13px 15px !important;
         border-radius: 14px !important;
         justify-content: flex-start !important;
         text-align: left !important;
         white-space: normal !important;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22) !important;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14) !important;
         transition: all 0.25s ease !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button p {
-        font-size: 17px !important;
+        font-size: 16.5px !important;
         font-weight: 900 !important;
         line-height: 1.28 !important;
         letter-spacing: 0.3px !important;
@@ -993,10 +1000,10 @@ st.markdown("""
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button {
         height: 100% !important;
-        min-height: 66px !important;
-        padding: 14px 8px !important;
+        min-height: 64px !important;
+        padding: 13px 8px !important;
         border-radius: 14px !important;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22) !important;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14) !important;
         transition: all 0.25s ease !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button p {
@@ -1052,16 +1059,24 @@ st.markdown("""
         .card-master-num { font-size: 32px !important; }
         .card-master-container { min-height: 60px !important; padding: 8px 10px !important; border-radius: 10px !important; }
 
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) {
+            padding: 0 10px 12px 10px !important;
+            border-radius: 20px !important;
+        }
+        .ticket-proto-wrapper {
+            margin: 0 -10px 8px -10px;
+        }
+
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button {
-            min-height: 70px !important;
-            padding: 15px 14px !important;
+            min-height: 68px !important;
+            padding: 14px 13px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button p {
-            font-size: 17.5px !important;
+            font-size: 17px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button {
-            min-height: 70px !important;
-            padding: 15px 8px !important;
+            min-height: 68px !important;
+            padding: 14px 8px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:last-child button p {
             font-size: 12.5px !important;
@@ -1329,7 +1344,7 @@ def renderizar_aplicacion():
     """, unsafe_allow_html=True)
 
     # ==========================================
-    # SECCIÓN 1: GESTIÓN DE TICKETS (PROTOTIPO UI)
+    # SECCIÓN 1: GESTIÓN DE TICKETS (TARJETA COMPLETA UNIFICADA)
     # ==========================================
     if st.session_state.vista_local == "TICKETS":
         st.markdown('<div id="ancla-tickets-top"></div>', unsafe_allow_html=True)
@@ -1553,8 +1568,6 @@ def renderizar_aplicacion():
 
                     badge_progreso_html = f'<span style="background: #ffffff; color: {"#047857" if completado else "#0077ed"}; padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.4px;">{listos_items_ticket} / {total_items_ticket} LISTOS</span>'
                     clase_hdr_proto = "ticket-proto-header-completed" if completado else "ticket-proto-header-blue"
-                    if es_fijado:
-                        clase_hdr_proto += " ticket-proto-header-pinned"
 
                     # Cápsula flotante con etiquetitas compactas: color neutro base y solo colorido el día asignado
                     dias_capsula_chips = []
@@ -1573,8 +1586,9 @@ def renderizar_aplicacion():
 
                     capsula_html = f'<div class="ticket-capsula-dias-pill">{"".join(dias_capsula_chips)}</div>'
 
-                    # HTML sin indentación inicial para evitar que Streamlit lo interprete como bloque de código plano
+                    clase_pinned_anchor = " ticket-card-pinned-anchor" if es_fijado else ""
                     tarjeta_cliente_html = (
+                        f'<div class="ticket-card-full-anchor{clase_pinned_anchor}" style="display:none;"></div>'
                         f'<div class="ticket-proto-wrapper">'
                         f'<div class="{clase_hdr_proto}">'
                         f'<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">'
@@ -1595,10 +1609,11 @@ def renderizar_aplicacion():
                         f'</div>'
                     )
 
-                    with st.container():
+                    # Todo el ticket encerrado dentro de una sola tarjeta visual unificada
+                    with st.container(border=True):
                         st.markdown(tarjeta_cliente_html, unsafe_allow_html=True)
 
-                        # Barra de acciones rápidas: Fijar arriba + Configurar Pedido (donde se elige el día)
+                        # Barra de acciones rápidas: Fijar arriba + Configurar Pedido
                         col_act1, col_act2 = st.columns([0.34, 0.66])
                         with col_act1:
                             pin_cls = f"pin-btn-{ticket_id}"
@@ -1682,6 +1697,8 @@ def renderizar_aplicacion():
                                         st.toast("Datos del pedido guardados")
                                         st.rerun()
 
+                        st.markdown('<div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 2px 6px 2px;"><span style="font-size: 10.5px; font-weight: 900; color: #0077ed; letter-spacing: 0.6px; text-transform: uppercase;">ARTÍCULOS DEL PEDIDO</span><span style="font-size: 10px; font-weight: 800; color: #64748b;">TOCA PARA COMPLETAR</span></div>', unsafe_allow_html=True)
+
                         # Preparar artículos con orden tipo carrusel: pendientes arriba, terminados abajo
                         items_pendientes_ticket = []
                         items_terminados_ticket = []
@@ -1714,7 +1731,7 @@ def renderizar_aplicacion():
                         for idx_item, nombre_completo, cant_num, item_key_uid, esta_listo in items_ordenados_carrusel:
                             if esta_listo and items_pendientes_ticket and not mostro_separador_carrusel:
                                 mostro_separador_carrusel = True
-                                st.markdown('<div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.45);"></div><span style="font-size: 9.5px; font-weight: 900; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE TICKET</span><div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.45);"></div></div>', unsafe_allow_html=True)
+                                st.markdown('<div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(5, 150, 105, 0.35);"></div><span style="font-size: 9.5px; font-weight: 900; color: #059669; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE TICKET</span><div style="flex: 1; height: 1px; background: rgba(5, 150, 105, 0.35);"></div></div>', unsafe_allow_html=True)
 
                             es_urgente_prod = nombre_completo in estado_global["urgentes_activos"]
                             colab_asignado_tablero = estado_global["asignaciones_productos"].get(nombre_completo)
@@ -1730,7 +1747,7 @@ def renderizar_aplicacion():
                                 estilo_tachado_css = "text-decoration: line-through !important; text-decoration-thickness: 2.5px !important; text-decoration-color: rgba(255, 255, 255, 0.9) !important; opacity: 0.85 !important;"
                             elif es_nuevo_azul:
                                 bg_btn = "#0077ed"
-                                border_btn = "2px solid #ffffff"
+                                border_btn = "2px solid #60a5fa"
                                 estilo_tachado_css = ""
                             elif es_urgente_prod:
                                 bg_btn = "#b91c1c"
@@ -1745,14 +1762,14 @@ def renderizar_aplicacion():
                                 border_btn = "1.5px solid rgba(239, 68, 68, 0.7)"
                                 estilo_tachado_css = ""
 
-                            bg_urg_btn = "#b45309" if es_urgente_prod else "#162033"
-                            border_urg_btn = "2px solid #fbbf24" if es_urgente_prod else "1.5px solid rgba(255, 255, 255, 0.25)"
+                            bg_urg_btn = "#b45309" if es_urgente_prod else "#1e293b"
+                            border_urg_btn = "2px solid #fbbf24" if es_urgente_prod else "1.5px solid #334155"
 
                             col_t1, col_t2 = st.columns([0.73, 0.27], vertical_alignment="center")
                             
                             with col_t1:
                                 anchor_cls = f"espejo-btn-{ticket_id}-{idx_item}"
-                                st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 66px !important; height: 100% !important; padding: 14px 16px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 17px !important; line-height: 1.28 !important; {estilo_tachado_css} }}</style><div class="espejo-anchor-hidden {anchor_cls}"></div>', unsafe_allow_html=True)
+                                st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 64px !important; height: 100% !important; padding: 13px 15px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 16.5px !important; line-height: 1.28 !important; {estilo_tachado_css} }}</style><div class="espejo-anchor-hidden {anchor_cls}"></div>', unsafe_allow_html=True)
 
                                 if st.button(btn_text, key=f"btn_toggle_item_{item_key_uid}", use_container_width=True):
                                     if esta_listo:
@@ -1765,14 +1782,12 @@ def renderizar_aplicacion():
 
                             with col_t2:
                                 anchor_urg_cls = f"espejo-urg-{ticket_id}-{idx_item}"
-                                st.markdown(f'<style>div.element-container:has(.{anchor_urg_cls}) + div.element-container button {{ background-color: {bg_urg_btn} !important; background: {bg_urg_btn} !important; border: {border_urg_btn} !important; color: #ffffff !important; min-height: 66px !important; height: 100% !important; padding: 14px 8px !important; }} div.element-container:has(.{anchor_urg_cls}) + div.element-container button p {{ font-size: 13px !important; }}</style><div class="espejo-anchor-hidden {anchor_urg_cls}"></div>', unsafe_allow_html=True)
+                                st.markdown(f'<style>div.element-container:has(.{anchor_urg_cls}) + div.element-container button {{ background-color: {bg_urg_btn} !important; background: {bg_urg_btn} !important; border: {border_urg_btn} !important; color: #ffffff !important; min-height: 64px !important; height: 100% !important; padding: 13px 8px !important; }} div.element-container:has(.{anchor_urg_cls}) + div.element-container button p {{ font-size: 13px !important; }}</style><div class="espejo-anchor-hidden {anchor_urg_cls}"></div>', unsafe_allow_html=True)
 
                                 urg_label = "🔥 URGENTE" if es_urgente_prod else "NORMAL"
                                 if st.button(urg_label, key=f"btn_urg_{item_key_uid}", use_container_width=True):
                                     alternar_urgente(nombre_completo)
                                     st.rerun()
-
-                        st.markdown('<div style="border-bottom: 2px dashed rgba(56, 189, 248, 0.3); margin: 18px 0 20px 0;"></div>', unsafe_allow_html=True)
 
                 if tickets_pendientes_lista:
                     st.markdown('<div id="seccion-pendientes-tickets"></div>', unsafe_allow_html=True)
