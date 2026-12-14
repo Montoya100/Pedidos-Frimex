@@ -216,6 +216,231 @@ def disparar_sync(guardar_disco=True):
     if guardar_disco:
         guardar_estado_operativo_disco(estado_global)
 
+# ==========================================
+# 2B. CAPA OFFLINE-FIRST (LOCALSTORAGE + INDICADOR + SINCRONIZACIÓN)
+# ==========================================
+def inyectar_soporte_offline():
+    offline_script = """
+    <script>
+    (function() {
+        const parentDoc = window.parent.document;
+        const parentWin = window.parent;
+        const STORAGE_KEY = 'mostacho_kds_offline_queue_v1';
+
+        // Inyectar Google Material Symbols Outlined si no existe
+        if (!parentDoc.getElementById('kds-material-symbols-css')) {
+            const fontLink = parentDoc.createElement('link');
+            fontLink.id = 'kds-material-symbols-css';
+            fontLink.rel = 'stylesheet';
+            fontLink.href = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,500,0,0';
+            parentDoc.head.appendChild(fontLink);
+        }
+
+        // Indicador flotante en esquina inferior izquierda (no obstruye el FAB de pendientes)
+        if (!parentDoc.getElementById('kds-offline-banner')) {
+            const badge = parentDoc.createElement('div');
+            badge.id = 'kds-offline-banner';
+            badge.style.cssText = `
+                position: fixed;
+                bottom: 26px;
+                left: 14px;
+                z-index: 999999;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 7px 12px;
+                border-radius: 999px;
+                font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+                font-size: 11px;
+                font-weight: 900;
+                letter-spacing: 0.4px;
+                box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+                transition: all 0.25s ease;
+                border: 1.5px solid #16a34a;
+                background-color: #f0fdf4;
+                color: #14532d;
+                pointer-events: none;
+            `;
+            parentDoc.body.appendChild(badge);
+        }
+
+        parentWin.kdsGetQueue = function() {
+            try {
+                return JSON.parse(parentWin.localStorage.getItem(STORAGE_KEY) || '[]');
+            } catch (e) {
+                return [];
+            }
+        };
+
+        parentWin.kdsSaveAction = function(accion) {
+            const queue = parentWin.kdsGetQueue();
+            queue.push({
+                ...accion,
+                ts: new Date().toISOString()
+            });
+            parentWin.localStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
+            parentWin.kdsUpdateUI();
+        };
+
+        parentWin.kdsSyncQueue = function() {
+            if (parentWin._kdsSyncingInProgress) return;
+            const queue = parentWin.kdsGetQueue();
+            if (queue.length === 0 || !parentWin.navigator.onLine) return;
+
+            parentWin._kdsSyncingInProgress = true;
+            const payload = encodeURIComponent(JSON.stringify(queue));
+            parentWin.localStorage.removeItem(STORAGE_KEY);
+
+            const url = new URL(parentWin.location.href);
+            url.searchParams.set('kds_offline_sync', payload);
+            parentWin.location.href = url.toString();
+        };
+
+        parentWin.kdsUpdateUI = function() {
+            const badge = parentDoc.getElementById('kds-offline-banner');
+            if (!badge) return;
+            const queue = parentWin.kdsGetQueue();
+            const isOnline = parentWin.navigator.onLine;
+
+            if (isOnline) {
+                if (queue.length > 0) {
+                    badge.style.backgroundColor = '#fef3c7';
+                    badge.style.borderColor = '#d97706';
+                    badge.style.color = '#92400e';
+                    badge.innerHTML = `
+                        <span class="material-symbols-outlined" style="font-size:16px;">sync</span>
+                        <span>SINCRONIZANDO (${queue.length})...</span>
+                    `;
+                    parentWin.kdsSyncQueue();
+                } else {
+                    badge.style.backgroundColor = '#f0fdf4';
+                    badge.style.borderColor = '#16a34a';
+                    badge.style.color = '#14532d';
+                    badge.innerHTML = `
+                        <span class="material-symbols-outlined" style="font-size:16px;">cloud_done</span>
+                        <span>EN LÍNEA</span>
+                    `;
+                }
+            } else {
+                badge.style.backgroundColor = '#fef2f2';
+                badge.style.borderColor = '#dc2626';
+                badge.style.color = '#7f1d1d';
+                badge.innerHTML = `
+                    <span class="material-symbols-outlined" style="font-size:16px;">cloud_off</span>
+                    <span>MODO OFFLINE (${queue.length} EN COLA)</span>
+                `;
+            }
+        };
+
+        // Interceptor de acciones en tickets mientras no haya conexión
+        if (!parentWin._kdsOfflineClickAttached) {
+            parentDoc.addEventListener('click', function(e) {
+                if (!parentWin.navigator.onLine) {
+                    const btn = e.target.closest('button');
+                    if (!btn) return;
+
+                    // Buscar el marcador oculto de Streamlit justo antes del botón
+                    const elemContainer = btn.closest('div.element-container');
+                    const prevContainer = elemContainer ? elemContainer.previousElementSibling : null;
+                    const marker = prevContainer ? prevContainer.querySelector('[data-kds-offline-action]') : null;
+
+                    if (marker) {
+                        e.preventDefault();
+                        e.stopPropagation();
+
+                        const actionType = marker.getAttribute('data-kds-offline-action');
+                        const actionTarget = marker.getAttribute('data-kds-offline-target');
+
+                        // Feedback visual inmediato en pantalla mientras está sin internet
+                        if (actionType === 'toggle_ticket_item') {
+                            const yaTachado = btn.dataset.offlineToggled === '1';
+                            if (!yaTachado) {
+                                btn.dataset.offlineToggled = '1';
+                                btn.style.setProperty('background-color', '#047857', 'important');
+                                btn.style.setProperty('background', '#047857', 'important');
+                                btn.style.setProperty('border', '1.5px solid #34d399', 'important');
+                                btn.style.setProperty('opacity', '0.85', 'important');
+                                const pTag = btn.querySelector('p');
+                                if (pTag) {
+                                    pTag.style.setProperty('text-decoration', 'line-through', 'important');
+                                    pTag.style.setProperty('text-decoration-thickness', '2.5px', 'important');
+                                }
+                            } else {
+                                btn.dataset.offlineToggled = '0';
+                                btn.style.setProperty('background-color', '#dc2626', 'important');
+                                btn.style.setProperty('background', '#dc2626', 'important');
+                                btn.style.setProperty('border', '1.5px solid rgba(239, 68, 68, 0.7)', 'important');
+                                btn.style.setProperty('opacity', '1', 'important');
+                                const pTag = btn.querySelector('p');
+                                if (pTag) {
+                                    pTag.style.setProperty('text-decoration', 'none', 'important');
+                                }
+                            }
+                        } else if (actionType === 'toggle_pin_ticket') {
+                            btn.style.setProperty('border', '2px dashed #d97706', 'important');
+                        } else if (actionType === 'cycle_paquetes_ticket') {
+                            btn.style.setProperty('border', '2px dashed #0284c7', 'important');
+                        }
+
+                        parentWin.kdsSaveAction({
+                            action: actionType,
+                            target: actionTarget
+                        });
+                    }
+                }
+            }, true);
+            parentWin._kdsOfflineClickAttached = true;
+        }
+
+        if (!parentWin._kdsNetListenersAttached) {
+            parentWin.addEventListener('online', parentWin.kdsUpdateUI);
+            parentWin.addEventListener('offline', parentWin.kdsUpdateUI);
+            parentWin._kdsNetListenersAttached = true;
+        }
+
+        parentWin.kdsUpdateUI();
+    })();
+    </script>
+    """
+    components.html(offline_script, height=0, width=0)
+
+def procesar_sincronizacion_offline():
+    if "kds_offline_sync" in st.query_params:
+        try:
+            raw_payload = st.query_params["kds_offline_sync"]
+            acciones = json.loads(raw_payload)
+            if isinstance(acciones, list) and acciones:
+                for act in acciones:
+                    tipo = act.get("action")
+                    target = act.get("target")
+                    if not target:
+                        continue
+                    if tipo == "toggle_ticket_item":
+                        if target in estado_global["tickets_completados_items"]:
+                            estado_global["tickets_completados_items"].discard(target)
+                        else:
+                            estado_global["tickets_completados_items"].add(target)
+                        estado_global["descartar_celebracion_tickets"] = False
+                    elif tipo == "toggle_pin_ticket":
+                        if target in estado_global["tickets_fijados"]:
+                            estado_global["tickets_fijados"].discard(target)
+                        else:
+                            estado_global["tickets_fijados"].add(target)
+                    elif tipo == "cycle_paquetes_ticket":
+                        actual = int(estado_global["paquetes_tickets"].get(target, 1))
+                        estado_global["paquetes_tickets"][target] = 1 if actual >= 6 else actual + 1
+
+                disparar_sync()
+                st.toast(f"Sincronizados {len(acciones)} cambios offline")
+        except Exception as e:
+            st.toast(f"Error sincronizando cola offline: {e}")
+        finally:
+            del st.query_params["kds_offline_sync"]
+            st.rerun()
+
+procesar_sincronizacion_offline()
+inyectar_soporte_offline()
+
 def obtener_clave_unica_ticket(recibo, idx_fallback):
     if recibo.get("id"):
         return str(recibo["id"])
@@ -1651,7 +1876,7 @@ def renderizar_aplicacion():
                                 f'div.element-container:has(.{pin_cls}) + div.element-container button {{ background-color: {bg_pin} !important; background: {bg_pin} !important; color: {txt_pin} !important; border: 1.5px solid {brd_pin} !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}'
                                 f'div.element-container:has(.{pin_cls}) + div.element-container button p {{ color: {txt_pin} !important; font-size: 11px !important; }}'
                                 f'</style>'
-                                f'<div class="pin-btn-anchor {pin_cls}"></div>',
+                                f'<div class="pin-btn-anchor {pin_cls}" data-kds-offline-action="toggle_pin_ticket" data-kds-offline-target="{ticket_id}"></div>',
                                 unsafe_allow_html=True
                             )
                             lbl_pin = "FIJADO" if es_fijado else "FIJAR"
@@ -1669,7 +1894,7 @@ def renderizar_aplicacion():
                                 f'div.element-container:has(.{paq_cls}) + div.element-container button {{ background-color: {bg_paq} !important; background: {bg_paq} !important; color: {txt_paq} !important; border: 1.5px solid {brd_paq} !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}'
                                 f'div.element-container:has(.{paq_cls}) + div.element-container button p {{ color: {txt_paq} !important; font-size: 11px !important; }}'
                                 f'</style>'
-                                f'<div class="paq-btn-anchor {paq_cls}"></div>',
+                                f'<div class="paq-btn-anchor {paq_cls}" data-kds-offline-action="cycle_paquetes_ticket" data-kds-offline-target="{ticket_id}"></div>',
                                 unsafe_allow_html=True
                             )
                             lbl_paq = "1 PAQUETE" if num_paquetes == 1 else f"{num_paquetes} PAQUETES"
@@ -1823,7 +2048,7 @@ def renderizar_aplicacion():
                             
                             with col_t1:
                                 anchor_cls = f"espejo-btn-{ticket_id}-{idx_item}"
-                                st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 64px !important; height: 100% !important; padding: 13px 15px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 16.5px !important; line-height: 1.28 !important; {estilo_tachado_css} }}</style><div class="espejo-anchor-hidden {anchor_cls}"></div>', unsafe_allow_html=True)
+                                st.markdown(f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 64px !important; height: 100% !important; padding: 13px 15px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 16.5px !important; line-height: 1.28 !important; {estilo_tachado_css} }}</style><div class="espejo-anchor-hidden {anchor_cls}" data-kds-offline-action="toggle_ticket_item" data-kds-offline-target="{item_key_uid}"></div>', unsafe_allow_html=True)
 
                                 if st.button(btn_text, key=f"btn_toggle_item_{item_key_uid}", use_container_width=True):
                                     if esta_listo:
