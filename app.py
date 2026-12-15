@@ -1,3 +1,4 @@
+
 import base64
 import json
 import os
@@ -126,6 +127,7 @@ def guardar_estado_operativo_disco(estado):
                 estado.get("entregas_ruta_tickets", set())
             ),
             "pagos_ruta_tickets": list(estado.get("pagos_ruta_tickets", set())),
+            "orden_ruta_tickets": estado.get("orden_ruta_tickets", []),
             "asignaciones_productos": estado.get("asignaciones_productos", {}),
             "urgentes_activos": list(estado.get("urgentes_activos", set())),
             "tickets_completados_items": list(
@@ -226,6 +228,7 @@ def obtener_estado_global():
         "paquetes_tickets": op.get("paquetes_tickets", {}),
         "entregas_ruta_tickets": set(op.get("entregas_ruta_tickets", [])),
         "pagos_ruta_tickets": set(op.get("pagos_ruta_tickets", [])),
+        "orden_ruta_tickets": op.get("orden_ruta_tickets", []),
         "colaboradores": config_guardada.get(
             "colaboradores",
             [
@@ -280,6 +283,7 @@ for k_def, v_def in [
     ("paquetes_tickets", {}),
     ("entregas_ruta_tickets", set()),
     ("pagos_ruta_tickets", set()),
+    ("orden_ruta_tickets", []),
     ("tipos_entrega_tickets", {}),
     ("notas_personalizadas_tickets", {}),
     ("descartar_celebracion_tickets", False),
@@ -305,7 +309,7 @@ def disparar_sync(guardar_disco=True):
 
 
 # ==========================================
-# 2B. CAPA OFFLINE-FIRST (LOCALSTORAGE + INDICADOR + SINCRONIZACIÓN)
+# 2B. CAPA OFFLINE-FIRST (LOCALSTORAGE + ESTADO INTEGRADO EN EL FAB)
 # ==========================================
 def inyectar_soporte_offline():
     offline_script = """
@@ -315,42 +319,9 @@ def inyectar_soporte_offline():
         const parentWin = window.parent;
         const STORAGE_KEY = 'mostacho_kds_offline_queue_v1';
 
-        // Inyectar Google Material Symbols Outlined si no existe
-        if (!parentDoc.getElementById('kds-material-symbols-css')) {
-            const fontLink = parentDoc.createElement('link');
-            fontLink.id = 'kds-material-symbols-css';
-            fontLink.rel = 'stylesheet';
-            fontLink.href = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,500,0,0';
-            parentDoc.head.appendChild(fontLink);
-        }
-
-        // Indicador flotante en esquina inferior izquierda (no obstruye el FAB de pendientes)
-        if (!parentDoc.getElementById('kds-offline-banner')) {
-            const badge = parentDoc.createElement('div');
-            badge.id = 'kds-offline-banner';
-            badge.style.cssText = `
-                position: fixed;
-                bottom: 26px;
-                left: 14px;
-                z-index: 999999;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                padding: 7px 12px;
-                border-radius: 999px;
-                font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-                font-size: 11px;
-                font-weight: 900;
-                letter-spacing: 0.4px;
-                box-shadow: 0 4px 14px rgba(0,0,0,0.35);
-                transition: all 0.25s ease;
-                border: 1.5px solid #16a34a;
-                background-color: #f0fdf4;
-                color: #14532d;
-                pointer-events: none;
-            `;
-            parentDoc.body.appendChild(badge);
-        }
+        // Limpiar cualquier banner antiguo si existiera
+        const oldBanner = parentDoc.getElementById('kds-offline-banner');
+        if (oldBanner) oldBanner.remove();
 
         parentWin.kdsGetQueue = function() {
             try {
@@ -385,38 +356,36 @@ def inyectar_soporte_offline():
         };
 
         parentWin.kdsUpdateUI = function() {
-            const badge = parentDoc.getElementById('kds-offline-banner');
-            if (!badge) return;
             const queue = parentWin.kdsGetQueue();
             const isOnline = parentWin.navigator.onLine;
+            const fabDot = parentDoc.getElementById('kds-fab-net-dot');
+            const fabTxt = parentDoc.getElementById('kds-fab-net-txt');
 
-            if (isOnline) {
-                if (queue.length > 0) {
-                    badge.style.backgroundColor = '#fef3c7';
-                    badge.style.borderColor = '#d97706';
-                    badge.style.color = '#92400e';
-                    badge.innerHTML = `
-                        <span class="material-symbols-outlined" style="font-size:16px;">sync</span>
-                        <span>SINCRONIZANDO (${queue.length})...</span>
-                    `;
-                    parentWin.kdsSyncQueue();
-                } else {
-                    badge.style.backgroundColor = '#f0fdf4';
-                    badge.style.borderColor = '#16a34a';
-                    badge.style.color = '#14532d';
-                    badge.innerHTML = `
-                        <span class="material-symbols-outlined" style="font-size:16px;">cloud_done</span>
-                        <span>EN LÍNEA</span>
-                    `;
+            if (isOnline && queue.length > 0) {
+                if (fabDot) {
+                    fabDot.style.backgroundColor = '#fbbf24';
+                    fabDot.style.boxShadow = '0 0 8px #fbbf24';
                 }
-            } else {
-                badge.style.backgroundColor = '#fef2f2';
-                badge.style.borderColor = '#dc2626';
-                badge.style.color = '#7f1d1d';
-                badge.innerHTML = `
-                    <span class="material-symbols-outlined" style="font-size:16px;">cloud_off</span>
-                    <span>MODO OFFLINE (${queue.length} EN COLA)</span>
-                `;
+                if (fabTxt) {
+                    fabTxt.innerText = 'SYNC (' + queue.length + ')';
+                    fabTxt.style.color = '#fde68a';
+                }
+                parentWin.kdsSyncQueue();
+                return;
+            }
+
+            if (fabDot && fabTxt) {
+                if (isOnline) {
+                    fabDot.style.backgroundColor = '#22c55e';
+                    fabDot.style.boxShadow = '0 0 8px #22c55e';
+                    fabTxt.innerText = 'ONLINE';
+                    fabTxt.style.color = '#bbf7d0';
+                } else {
+                    fabDot.style.backgroundColor = '#ef4444';
+                    fabDot.style.boxShadow = '0 0 8px #ef4444';
+                    fabTxt.innerText = queue.length > 0 ? ('OFFLINE (' + queue.length + ')') : 'OFFLINE';
+                    fabTxt.style.color = '#fecaca';
+                }
             }
         };
 
@@ -427,7 +396,6 @@ def inyectar_soporte_offline():
                     const btn = e.target.closest('button');
                     if (!btn) return;
 
-                    // Buscar el marcador oculto de Streamlit justo antes del botón
                     const elemContainer = btn.closest('div.element-container');
                     const prevContainer = elemContainer ? elemContainer.previousElementSibling : null;
                     const marker = prevContainer ? prevContainer.querySelector('[data-kds-offline-action]') : null;
@@ -439,7 +407,6 @@ def inyectar_soporte_offline():
                         const actionType = marker.getAttribute('data-kds-offline-action');
                         const actionTarget = marker.getAttribute('data-kds-offline-target');
 
-                        // Feedback visual inmediato en pantalla mientras está sin internet
                         if (actionType === 'toggle_ticket_item') {
                             const yaTachado = btn.dataset.offlineToggled === '1';
                             if (!yaTachado) {
@@ -489,6 +456,7 @@ def inyectar_soporte_offline():
         }
 
         parentWin.kdsUpdateUI();
+        setTimeout(parentWin.kdsUpdateUI, 250);
     })();
     </script>
     """
@@ -626,6 +594,9 @@ def aplicar_corte_hermetico(momento_corte_utc, limpiar_contenido=True):
                 "entregas_ruta_tickets"
             ].copy(),
             "pagos_ruta_tickets": estado_global["pagos_ruta_tickets"].copy(),
+            "orden_ruta_tickets": list(
+                estado_global.get("orden_ruta_tickets", [])
+            ),
             "notas_tablero": estado_global["notas_tablero"].copy(),
             "colaboradores": estado_global["colaboradores"].copy(),
             "num_columnas": estado_global["num_columnas"],
@@ -670,6 +641,7 @@ def aplicar_corte_hermetico(momento_corte_utc, limpiar_contenido=True):
         estado_global["paquetes_tickets"].clear()
         estado_global["entregas_ruta_tickets"].clear()
         estado_global["pagos_ruta_tickets"].clear()
+        estado_global["orden_ruta_tickets"].clear()
         estado_global["asignaciones_productos"].clear()
         estado_global["urgentes_activos"].clear()
         estado_global["tickets_completados_items"].clear()
@@ -727,6 +699,9 @@ def restaurar_estado():
         )
         estado_global["pagos_ruta_tickets"] = (
             estado_global["respaldo"].get("pagos_ruta_tickets", set()).copy()
+        )
+        estado_global["orden_ruta_tickets"] = list(
+            estado_global["respaldo"].get("orden_ruta_tickets", [])
         )
         estado_global["notas_tablero"] = estado_global["respaldo"][
             "notas_tablero"
@@ -824,7 +799,7 @@ def alternar_entrega_ruta(ticket_id):
         st.toast("Entrega marcada como pendiente")
     else:
         estado_global["entregas_ruta_tickets"].add(ticket_id)
-        st.toast("Pedido marcado como entregado")
+        st.toast("Parada marcada como entregada")
     disparar_sync()
 
 
@@ -835,6 +810,29 @@ def alternar_pago_ruta(ticket_id):
     else:
         estado_global["pagos_ruta_tickets"].add(ticket_id)
         st.toast("Pedido marcado como PAGADO")
+    disparar_sync()
+
+
+def mover_parada_ruta(ticket_id, direccion, ids_visibles_actuales):
+    orden = list(estado_global.get("orden_ruta_tickets", []))
+    for tid in ids_visibles_actuales:
+        if tid not in orden:
+            orden.append(tid)
+
+    if ticket_id not in ids_visibles_actuales:
+        return
+
+    pos_vis = ids_visibles_actuales.index(ticket_id)
+    nueva_pos_vis = pos_vis + direccion
+    if nueva_pos_vis < 0 or nueva_pos_vis >= len(ids_visibles_actuales):
+        return
+
+    vecino_id = ids_visibles_actuales[nueva_pos_vis]
+    idx_a = orden.index(ticket_id)
+    idx_b = orden.index(vecino_id)
+    orden[idx_a], orden[idx_b] = orden[idx_b], orden[idx_a]
+
+    estado_global["orden_ruta_tickets"] = orden
     disparar_sync()
 
 
@@ -995,12 +993,12 @@ st.markdown(
     div[data-baseweb="select"] > div {
         background-color: #121827 !important;
         color: #ffffff !important;
-        border: 1px solid rgba(255, 255, 255, 0.25) !important;
-        border-radius: 7px !important;
-        min-height: 34px !important;
-        height: 34px !important;
-        padding-left: 8px !important;
-        padding-right: 4px !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        border-radius: 8px !important;
+        min-height: 36px !important;
+        height: 36px !important;
+        padding-left: 9px !important;
+        padding-right: 5px !important;
         box-shadow: 0 2px 4px rgba(0,0,0,0.25) !important;
         display: flex !important;
         align-items: center !important;
@@ -1042,25 +1040,29 @@ st.markdown(
         color: #60a5fa !important;
     }
 
-    /* Pestañas dentro de Gestión de Tickets */
+    /* Pestañas profesionales dentro de Tickets */
     div[data-baseweb="tab-list"] {
-        background-color: #121827 !important;
+        background-color: #111827 !important;
         border-radius: 12px !important;
         padding: 4px !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
         gap: 6px !important;
+        margin-bottom: 8px !important;
     }
     button[data-baseweb="tab"] {
         border-radius: 9px !important;
-        font-weight: 900 !important;
-        font-size: 12px !important;
+        font-weight: 800 !important;
+        font-size: 11.5px !important;
         letter-spacing: 0.4px !important;
         color: #94a3b8 !important;
-        padding: 8px 14px !important;
+        padding: 8px 12px !important;
+        transition: all 0.2s ease !important;
     }
     button[data-baseweb="tab"][aria-selected="true"] {
-        background-color: #0077ed !important;
-        color: #ffffff !important;
+        background-color: #1e293b !important;
+        color: #38bdf8 !important;
+        border: 1px solid rgba(56, 189, 248, 0.35) !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
     }
 
     .banner-notas-container {
@@ -1307,16 +1309,16 @@ st.markdown(
         background-color: #121827 !important;
         background: #121827 !important;
         color: #ffffff !important;
-        border: 1px solid rgba(255, 255, 255, 0.25) !important;
-        border-radius: 7px !important;
+        border: 1px solid rgba(255, 255, 255, 0.22) !important;
+        border-radius: 8px !important;
         font-weight: 900 !important;
-        font-size: 12.5px !important;
+        font-size: 12px !important;
         letter-spacing: 0.4px !important;
         text-transform: uppercase !important;
         box-shadow: 0 2px 4px rgba(0,0,0,0.25) !important;
-        height: 30px !important;
-        min-height: 30px !important;
-        padding: 0px 4px !important;
+        height: 32px !important;
+        min-height: 32px !important;
+        padding: 0px 6px !important;
         width: 100% !important;
         white-space: nowrap !important;
         display: flex !important;
@@ -1324,7 +1326,7 @@ st.markdown(
         justify-content: center !important;
     }
     div[data-testid="stButton"] button p {
-        font-size: 12.5px !important;
+        font-size: 12px !important;
         font-weight: 900 !important;
         margin: 0 !important;
         padding: 0 !important;
@@ -1343,11 +1345,11 @@ st.markdown(
     }
 
     /* ==========================================
-       ESTILOS DEL REPORTE DE PEDIDOS EN RUTA (CHECKLIST + CRÉDITOS)
+       ESTILOS PROFESIONALES PARA RUTA Y PAGOS PENDIENTES
        ========================================== */
-    .reporte-ruta-header {
-        background: linear-gradient(135deg, #121827 0%, #1e293b 100%);
-        border: 1px solid rgba(56, 189, 248, 0.35);
+    .pro-section-banner {
+        background: linear-gradient(135deg, #111827 0%, #1e293b 100%);
+        border: 1px solid rgba(148, 163, 184, 0.22);
         border-radius: 16px;
         padding: 14px 16px;
         margin-bottom: 12px;
@@ -1356,76 +1358,125 @@ st.markdown(
         justify-content: space-between;
         gap: 12px;
         flex-wrap: wrap;
-        box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
-    .reporte-metric-pill {
-        background: #121827;
-        border: 1px solid rgba(255,255,255,0.1);
+    .pro-kpi-card {
+        background: #111827;
+        border: 1px solid rgba(148, 163, 184, 0.16);
         border-radius: 12px;
-        padding: 10px 10px;
+        padding: 10px 12px;
         text-align: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
     }
-    .reporte-metric-val {
+    .pro-kpi-value {
         font-family: 'JetBrains Mono', monospace;
         font-size: 20px;
         font-weight: 900;
-        color: #ffffff;
-        line-height: 1.1;
+        color: #f8fafc;
+        line-height: 1.15;
     }
-    .reporte-metric-lbl {
+    .pro-kpi-label {
         font-size: 10px;
         font-weight: 800;
         color: #94a3b8;
         margin-top: 4px;
         text-transform: uppercase;
-        letter-spacing: 0.4px;
+        letter-spacing: 0.5px;
     }
-    .ruta-item-card {
-        background: #121827;
-        border: 1px solid rgba(255,255,255,0.12);
-        border-left: 5px solid #0077ed;
+    .pro-stop-card {
+        background: #111827;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-left: 4px solid #38bdf8;
         border-radius: 12px;
-        padding: 11px 14px;
-        margin-bottom: 5px;
+        padding: 12px 14px;
+        margin-bottom: 6px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        transition: all 0.2s ease;
     }
-    .ruta-item-card.pago-pendiente {
-        border-left-color: #ef4444;
-        background: linear-gradient(90deg, rgba(239, 68, 68, 0.14) 0%, #121827 45%);
-        border-color: rgba(239, 68, 68, 0.35);
+    .pro-stop-card.done {
+        border-left-color: #10b981;
+        background: #0d1320;
+        opacity: 0.58;
     }
-    .ruta-item-card.liberado {
-        border-left-color: #22c55e;
-        background: #0d1422;
-        opacity: 0.62;
+    .pro-debt-card {
+        background: #111827;
+        border: 1px solid rgba(245, 158, 11, 0.28);
+        border-left: 4px solid #f59e0b;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 6px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
     }
-    .ruta-badge-paq {
-        background: #ea580c;
-        color: #ffffff;
-        font-size: 11px;
+    .pro-debt-card.paid {
+        border-left-color: #10b981;
+        border-color: rgba(148, 163, 184, 0.15);
+        background: #0d1320;
+        opacity: 0.58;
+    }
+    .pro-stop-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 7px;
+        background: rgba(56, 189, 248, 0.15);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #38bdf8;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
         font-weight: 900;
+        margin-right: 6px;
+    }
+    .pro-stop-num.done {
+        background: rgba(16, 185, 129, 0.15);
+        border-color: rgba(16, 185, 129, 0.35);
+        color: #34d399;
+    }
+    .pro-pill-paq {
+        background: rgba(56, 189, 248, 0.14);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #7dd3fc;
+        font-size: 11px;
+        font-weight: 800;
         padding: 3px 9px;
         border-radius: 999px;
         white-space: nowrap;
     }
-    .ruta-badge-paq.ok {
-        background: #15803d;
+    .pro-pill-paq.done {
+        background: rgba(16, 185, 129, 0.14);
+        border-color: rgba(16, 185, 129, 0.35);
+        color: #6ee7b7;
     }
-    .ruta-badge-debe {
-        background: #dc2626;
-        color: #ffffff;
+    .pro-pill-dia {
+        background: #1e293b;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        color: #cbd5e1;
+        font-size: 10px;
+        font-weight: 800;
+        padding: 3px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
+    }
+    .pro-pill-debe {
+        background: rgba(245, 158, 11, 0.16);
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        color: #fbbf24;
         font-size: 10.5px;
         font-weight: 900;
-        padding: 3px 8px;
+        padding: 3px 9px;
         border-radius: 6px;
         letter-spacing: 0.4px;
         white-space: nowrap;
     }
-    .ruta-badge-pagado {
-        background: #166534;
-        color: #dcfce7;
+    .pro-pill-pagado {
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        color: #34d399;
         font-size: 10.5px;
         font-weight: 900;
-        padding: 3px 8px;
+        padding: 3px 9px;
         border-radius: 6px;
         letter-spacing: 0.4px;
         white-space: nowrap;
@@ -1511,7 +1562,6 @@ st.markdown(
         white-space: nowrap;
     }
 
-    /* Botón de Popover unificado dentro de la tarjeta blanca */
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) div[data-testid="stPopover"] {
         margin-bottom: 6px !important;
     }
@@ -1534,7 +1584,6 @@ st.markdown(
         color: #0077ed !important;
     }
 
-    /* Botón Fijar Ticket y Botón Paquetes */
     div.element-container:has(.pin-btn-anchor),
     div.element-container:has(.paq-btn-anchor) {
         display: none !important;
@@ -1550,13 +1599,11 @@ st.markdown(
         box-shadow: none !important;
     }
 
-    /* Transición suave estilo carrusel en lista de ítems de tickets */
     @keyframes slideItemCarrusel {
         from { opacity: 0.35; transform: translateY(-6px); }
         to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Tarjetas de artículos y botones URGENTE/NORMAL grandes y simétricos dentro de la tarjeta */
     div.element-container:has(.espejo-anchor-hidden) {
         display: none !important;
         margin: 0 !important;
@@ -1626,39 +1673,58 @@ st.markdown(
         letter-spacing: 0.4px !important;
     }
 
-    /* Botón FAB flotante elevado para librar la marca de agua de Streamlit */
+    /* Botón FAB flotante con puntito de estado ONLINE/OFFLINE integrado */
     .fab-pendientes-floating {
         position: fixed;
-        bottom: 72px;
+        bottom: 68px;
         right: 16px;
         z-index: 1000;
-        background: linear-gradient(135deg, #0077ed 0%, #2563eb 100%);
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
         color: #ffffff !important;
         text-decoration: none !important;
-        padding: 11px 16px;
+        padding: 10px 15px;
         border-radius: 999px;
         font-weight: 900;
-        font-size: 12px;
+        font-size: 11.5px;
         letter-spacing: 0.5px;
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        box-shadow: 0 8px 22px rgba(0, 119, 237, 0.55);
-        border: 1.5px solid rgba(255, 255, 255, 0.4);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        border: 1.5px solid rgba(56, 189, 248, 0.45);
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .fab-pendientes-floating:hover {
         transform: translateY(-2px);
-        box-shadow: 0 12px 26px rgba(0, 119, 237, 0.75);
+        box-shadow: 0 12px 28px rgba(0, 119, 237, 0.45);
     }
     .fab-badge-count {
-        background: #ffffff;
-        color: #0077ed;
+        background: #0077ed;
+        color: #ffffff;
         font-family: 'JetBrains Mono', monospace;
         font-weight: 900;
-        font-size: 13px;
+        font-size: 12.5px;
         padding: 1px 8px;
         border-radius: 999px;
+    }
+    .fab-net-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding-left: 7px;
+        border-left: 1px solid rgba(255, 255, 255, 0.16);
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        color: #bbf7d0;
+    }
+    .fab-net-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #22c55e;
+        box-shadow: 0 0 8px #22c55e;
+        display: inline-block;
     }
 
     @media (max-width: 768px) {
@@ -1697,8 +1763,10 @@ st.markdown(
         }
 
         .fab-pendientes-floating {
-            bottom: 76px;
-            right: 12px;
+            bottom: 72px;
+            right: 10px;
+            padding: 9px 12px;
+            font-size: 11px;
         }
     }
     </style>
@@ -2049,18 +2117,72 @@ def renderizar_aplicacion():
     )
 
     # ==========================================
-    # SECCIÓN 1: GESTIÓN DE TICKETS + REPORTE INTERACTIVO DE PEDIDOS
+    # SECCIÓN 1: GESTIÓN DE TICKETS + RUTA + PAGOS PENDIENTES
     # ==========================================
     if st.session_state.vista_local == "TICKETS":
         st.markdown('<div id="ancla-tickets-top"></div>', unsafe_allow_html=True)
 
-        tab_gestion_tickets, tab_reporte_pedidos = st.tabs([
+        tab_gestion_tickets, tab_ruta_entregas, tab_pagos_pendientes = st.tabs([
             "GESTIÓN DE TICKETS",
-            "REPORTE DE PEDIDOS (RUTA)",
+            "RUTA",
+            "PAGOS PENDIENTES",
         ])
 
+        # Preparar datos unificados de pedidos configurados para RUTA y PAGOS PENDIENTES
+        pedidos_configurados = []
+        for idx_p, rec_p in enumerate(recibos):
+            tid_p = obtener_clave_unica_ticket(rec_p, idx_p)
+            cust_api = rec_p.get("customer_name") or (
+                rec_p.get("customer", {}).get("name")
+                if isinstance(rec_p.get("customer"), dict)
+                else ""
+            )
+            alias_custom = estado_global[
+                "titulos_personalizados_tickets"
+            ].get(tid_p, "")
+            nombre_efectivo = (
+                alias_custom if alias_custom else (cust_api or "").strip().upper()
+            )
+            dia_efectivo = estado_global["dias_entrega_tickets"].get(tid_p, "")
+            tipo_raw_p = estado_global["tipos_entrega_tickets"].get(
+                tid_p, "PEDIDO EN RUTA"
+            )
+            modalidad_efectiva = (
+                "PASAR A RECOGER"
+                if tipo_raw_p in ("ENTREGA LOCAL", "PASAR A RECOGER")
+                else "PEDIDO EN RUTA"
+            )
+
+            # Solo entran pedidos reales con nombre/alias Y día asignado (excluye ventas sueltas de mostrador)
+            if nombre_efectivo and dia_efectivo:
+                rec_num_p = rec_p.get("receipt_number", "S/N")
+                nota_p = (
+                    estado_global["notas_personalizadas_tickets"].get(tid_p)
+                    or (rec_p.get("note") or rec_p.get("comment") or "")
+                    .strip()
+                    .upper()
+                )
+                paquetes_p = int(
+                    estado_global["paquetes_tickets"].get(tid_p, 1)
+                )
+                monto_p = float(rec_p.get("total_money", 0) or 0.0)
+                pedidos_configurados.append({
+                    "idx_original": idx_p,
+                    "ticket_id": tid_p,
+                    "folio": rec_num_p,
+                    "cliente": nombre_efectivo,
+                    "dia": dia_efectivo,
+                    "modalidad": modalidad_efectiva,
+                    "paquetes": paquetes_p,
+                    "monto": monto_p,
+                    "nota": nota_p,
+                    "entregado": tid_p
+                    in estado_global["entregas_ruta_tickets"],
+                    "pagado": tid_p in estado_global["pagos_ruta_tickets"],
+                })
+
         # ------------------------------------------
-        # PESTAÑA 1A: GESTIÓN DE TICKETS (TU VISTA ORIGINAL INTACTA)
+        # PESTAÑA 1A: GESTIÓN DE TICKETS
         # ------------------------------------------
         with tab_gestion_tickets:
             st.markdown("### GESTIÓN DE TICKETS")
@@ -3000,8 +3122,14 @@ def renderizar_aplicacion():
                                 recibo, ticket_id, completado=True
                             )
 
+                    # FAB flotante con puntito ONLINE/OFFLINE integrado
                     st.markdown(
-                        f'<a href="#ancla-tickets-top" class="fab-pendientes-floating" title="Ir arriba a los tickets pendientes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect></svg><span>PENDIENTES</span><span class="fab-badge-count">{total_tickets_pendientes_global}</span></a>',
+                        f'<a href="#ancla-tickets-top" class="fab-pendientes-floating" title="Ir arriba a los tickets pendientes">'
+                        f'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect></svg>'
+                        f'<span>PENDIENTES</span>'
+                        f'<span class="fab-badge-count">{total_tickets_pendientes_global}</span>'
+                        f'<span class="fab-net-pill"><span id="kds-fab-net-dot" class="fab-net-dot"></span><span id="kds-fab-net-txt">ONLINE</span></span>'
+                        f'</a>',
                         unsafe_allow_html=True,
                     )
 
@@ -3009,18 +3137,21 @@ def renderizar_aplicacion():
                 st.info("Sin tickets en este periodo.")
 
         # ------------------------------------------
-        # PESTAÑA 1B: REPORTE DE PEDIDOS (CHECKLIST INTERACTIVO + PAGOS/CRÉDITO)
+        # PESTAÑA 1B: RUTA (ORDEN MANUAL DE RECORRIDO + CHECKLIST DE ENTREGAS)
         # ------------------------------------------
-        with tab_reporte_pedidos:
+        with tab_ruta_entregas:
             fecha_hoy_rep = ahora_mexico.strftime("%d/%m/%Y")
             st.markdown(
                 f"""
-                <div class="reporte-ruta-header">
+                <div class="pro-section-banner">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <img src="{LOGO_URL}" style="height: 46px; width: auto; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45));" alt="Logo Mostacho">
+                        <img src="{LOGO_URL}" style="height: 42px; width: auto; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45));" alt="Logo Mostacho">
                         <div>
-                            <h3 style="margin: 0; font-size: 19px; font-weight: 900; color: #ffffff; letter-spacing: 0.6px;">REPORTE DE PEDIDOS</h3>
-                            <p style="margin: 2px 0 0 0; font-size: 11.5px; font-weight: 700; color: #38bdf8;">CONTROL DE ENTREGAS Y COBRANZA EN RUTA · {fecha_hoy_rep}</p>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px;">RUTA DE ENTREGA</h3>
+                                <span style="background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.35); color:#38bdf8; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">{fecha_hoy_rep}</span>
+                            </div>
+                            <p style="margin: 3px 0 0 0; font-size: 11px; font-weight: 700; color: #94a3b8;">Solo pedidos asignados con cliente y día · Ordena tus paradas con ▲ y ▼ según tu recorrido.</p>
                         </div>
                     </div>
                 </div>
@@ -3028,326 +3159,395 @@ def renderizar_aplicacion():
                 unsafe_allow_html=True,
             )
 
-            if recibos:
-                dias_activos_rep = estado_global.get(
-                    "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
+            dias_activos_rep = estado_global.get(
+                "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
+            )
+            col_rf1, col_rf2, col_rf3 = st.columns([0.36, 0.36, 0.28])
+            with col_rf1:
+                filtro_dia_ruta = st.selectbox(
+                    "Día de entrega:",
+                    options=["TODOS LOS DÍAS"] + dias_activos_rep,
+                    key="filtro_dia_ruta_tab",
                 )
-                col_rf1, col_rf2, col_rf3 = st.columns([0.36, 0.34, 0.30])
-                with col_rf1:
-                    filtro_dia_rep = st.selectbox(
-                        "Día de entrega:",
-                        options=["TODOS LOS DÍAS"]
-                        + dias_activos_rep
-                        + ["SIN ASIGNAR"],
-                        key="filtro_dia_reporte_ruta",
-                    )
-                with col_rf2:
-                    filtro_estado_rep = st.selectbox(
-                        "Mostrar:",
-                        options=[
-                            "TODOS",
-                            "SOLO PAGO PENDIENTE",
-                            "FALTAN ENTREGAR",
-                            "YA LIBERADOS",
-                        ],
-                        key="filtro_estado_reporte_ruta",
-                    )
-                with col_rf3:
-                    solo_ruta_rep = st.checkbox(
-                        "Solo pedidos en ruta",
-                        value=True,
-                        key="chk_solo_ruta_reporte",
-                    )
-
-                # Construir lista enriquecida de pedidos
-                pedidos_ruta_lista = []
-                for idx_rep, rec_rep in enumerate(recibos):
-                    tid_rep = obtener_clave_unica_ticket(rec_rep, idx_rep)
-                    dia_rep = estado_global["dias_entrega_tickets"].get(
-                        tid_rep, "SIN ASIGNAR"
-                    )
-                    tipo_rep = estado_global["tipos_entrega_tickets"].get(
-                        tid_rep, "PEDIDO EN RUTA"
-                    )
-                    es_en_ruta = tipo_rep not in (
-                        "ENTREGA LOCAL",
+            with col_rf2:
+                filtro_mod_ruta = st.selectbox(
+                    "Tipo de entrega:",
+                    options=[
+                        "PEDIDO EN RUTA",
                         "PASAR A RECOGER",
+                        "AMBOS (RUTA Y LOCAL)",
+                    ],
+                    key="filtro_mod_ruta_tab",
+                )
+            with col_rf3:
+                solo_pend_ruta = st.checkbox(
+                    "Solo pendientes",
+                    value=False,
+                    key="chk_solo_pend_ruta",
+                )
+
+            # Filtrar pedidos configurados según día y modalidad
+            pedidos_filtrados_ruta = []
+            for p in pedidos_configurados:
+                if (
+                    filtro_dia_ruta != "TODOS LOS DÍAS"
+                    and p["dia"] != filtro_dia_ruta
+                ):
+                    continue
+                if (
+                    filtro_mod_ruta == "PEDIDO EN RUTA"
+                    and p["modalidad"] != "PEDIDO EN RUTA"
+                ):
+                    continue
+                if (
+                    filtro_mod_ruta == "PASAR A RECOGER"
+                    and p["modalidad"] != "PASAR A RECOGER"
+                ):
+                    continue
+                pedidos_filtrados_ruta.append(p)
+
+            if pedidos_filtrados_ruta:
+                total_paradas = len(pedidos_filtrados_ruta)
+                entregadas_paradas = sum(
+                    1 for p in pedidos_filtrados_ruta if p["entregado"]
+                )
+                paquetes_por_bajar = sum(
+                    p["paquetes"]
+                    for p in pedidos_filtrados_ruta
+                    if not p["entregado"]
+                )
+                paquetes_totales_ruta = sum(
+                    p["paquetes"] for p in pedidos_filtrados_ruta
+                )
+
+                rk1, rk2, rk3 = st.columns(3)
+                with rk1:
+                    st.markdown(
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#38bdf8;">{entregadas_paradas} / {total_paradas}</div><div class="pro-kpi-label">Paradas Completadas</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                with rk2:
+                    st.markdown(
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#fbbf24;">{paquetes_por_bajar}</div><div class="pro-kpi-label">Paquetes Restantes</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                with rk3:
+                    st.markdown(
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#34d399;">{paquetes_totales_ruta}</div><div class="pro-kpi-label">Paquetes Totales</div></div>',
+                        unsafe_allow_html=True,
                     )
 
-                    if solo_ruta_rep and not es_en_ruta:
-                        continue
+                st.progress(
+                    entregadas_paradas / total_paradas
+                    if total_paradas > 0
+                    else 0
+                )
+
+                # Ordenamiento manual guardado por el usuario + entregados al final
+                orden_manual_lista = estado_global.get(
+                    "orden_ruta_tickets", []
+                )
+                mapa_pos_manual = {
+                    tid: idx for idx, tid in enumerate(orden_manual_lista)
+                }
+
+                def clave_orden_recorrido(item):
+                    grupo_ent = 1 if item["entregado"] else 0
+                    pos_m = mapa_pos_manual.get(
+                        item["ticket_id"], 10000 + item["idx_original"]
+                    )
+                    return (grupo_ent, pos_m)
+
+                paradas_ordenadas = sorted(
+                    pedidos_filtrados_ruta, key=clave_orden_recorrido
+                )
+
+                if solo_pend_ruta:
+                    paradas_visibles = [
+                        p for p in paradas_ordenadas if not p["entregado"]
+                    ]
+                else:
+                    paradas_visibles = paradas_ordenadas
+
+                ids_visibles_ruta = [p["ticket_id"] for p in paradas_visibles]
+                mostro_div_entregados = False
+
+                st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+
+                for idx_vis, ped in enumerate(paradas_visibles):
+                    tid_r = ped["ticket_id"]
+                    es_ent = ped["entregado"]
+
                     if (
-                        filtro_dia_rep != "TODOS LOS DÍAS"
-                        and dia_rep != filtro_dia_rep
+                        es_ent
+                        and not mostro_div_entregados
+                        and not solo_pend_ruta
                     ):
-                        continue
-
-                    rec_num_rep = rec_rep.get("receipt_number", "S/N")
-                    cust_rep = rec_rep.get("customer_name") or (
-                        rec_rep.get("customer", {}).get("name")
-                        if isinstance(rec_rep.get("customer"), dict)
-                        else ""
-                    )
-                    titulo_rep = estado_global[
-                        "titulos_personalizados_tickets"
-                    ].get(tid_rep) or (
-                        cust_rep.upper()
-                        if cust_rep
-                        else f"TICKET #{rec_num_rep}"
-                    )
-                    nota_rep = (
-                        estado_global["notas_personalizadas_tickets"].get(
-                            tid_rep
-                        )
-                        or (rec_rep.get("note") or rec_rep.get("comment") or "")
-                        .strip()
-                        .upper()
-                    )
-                    paquetes_rep = int(
-                        estado_global["paquetes_tickets"].get(tid_rep, 1)
-                    )
-                    monto_total_rep = float(
-                        rec_rep.get("total_money", 0) or 0.0
-                    )
-
-                    ya_entregado = (
-                        tid_rep in estado_global["entregas_ruta_tickets"]
-                    )
-                    ya_pagado = tid_rep in estado_global["pagos_ruta_tickets"]
-
-                    pedidos_ruta_lista.append({
-                        "idx_original": idx_rep + 1,
-                        "ticket_id": tid_rep,
-                        "folio": rec_num_rep,
-                        "cliente": titulo_rep,
-                        "dia": dia_rep,
-                        "modalidad": "EN RUTA"
-                        if es_en_ruta
-                        else "PASAR A RECOGER",
-                        "paquetes": paquetes_rep,
-                        "monto": monto_total_rep,
-                        "nota": nota_rep,
-                        "entregado": ya_entregado,
-                        "pagado": ya_pagado,
-                    })
-
-                if pedidos_ruta_lista:
-                    # Métricas en vivo
-                    total_rep = len(pedidos_ruta_lista)
-                    entregados_rep = sum(
-                        1 for p in pedidos_ruta_lista if p["entregado"]
-                    )
-                    paquetes_restantes_rep = sum(
-                        p["paquetes"]
-                        for p in pedidos_ruta_lista
-                        if not p["entregado"]
-                    )
-                    pendientes_pago_rep = sum(
-                        1 for p in pedidos_ruta_lista if not p["pagado"]
-                    )
-                    monto_por_cobrar_rep = sum(
-                        p["monto"]
-                        for p in pedidos_ruta_lista
-                        if not p["pagado"]
-                    )
-
-                    rm1, rm2, rm3 = st.columns(3)
-                    with rm1:
+                        mostro_div_entregados = True
                         st.markdown(
-                            f'<div class="reporte-metric-pill"><div class="reporte-metric-val" style="color:#38bdf8;">{entregados_rep}/{total_rep}</div><div class="reporte-metric-lbl">Pedidos Entregados</div></div>',
-                            unsafe_allow_html=True,
-                        )
-                    with rm2:
-                        st.markdown(
-                            f'<div class="reporte-metric-pill"><div class="reporte-metric-val" style="color:#fb923c;">{paquetes_restantes_rep}</div><div class="reporte-metric-lbl">Paquetes por Entregar</div></div>',
-                            unsafe_allow_html=True,
-                        )
-                    with rm3:
-                        lbl_cobrar = (
-                            f"${monto_por_cobrar_rep:,.0f} ({pendientes_pago_rep})"
-                            if monto_por_cobrar_rep > 0
-                            else f"{pendientes_pago_rep} pedidos"
-                        )
-                        st.markdown(
-                            f'<div class="reporte-metric-pill"><div class="reporte-metric-val" style="color:#f87171;">{lbl_cobrar}</div><div class="reporte-metric-lbl">Pagos Pendientes</div></div>',
+                            '<div style="display: flex; align-items: center; gap: 8px; margin: 14px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(16, 185, 129, 0.3);"></div><span style="font-size: 10px; font-weight: 800; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">PARADAS ENTREGADAS</span><div style="flex: 1; height: 1px; background: rgba(16, 185, 129, 0.3);"></div></div>',
                             unsafe_allow_html=True,
                         )
 
-                    st.progress(
-                        entregados_rep / total_rep if total_rep > 0 else 0
+                    clase_card = (
+                        "pro-stop-card done" if es_ent else "pro-stop-card"
+                    )
+                    clase_num = (
+                        "pro-stop-num done" if es_ent else "pro-stop-num"
+                    )
+                    clase_paq = (
+                        "pro-pill-paq done" if es_ent else "pro-pill-paq"
+                    )
+                    txt_paq = (
+                        "1 PAQUETE"
+                        if ped["paquetes"] == 1
+                        else f"{ped['paquetes']} PAQUETES"
+                    )
+                    estilo_cli = (
+                        "text-decoration: line-through; color: #94a3b8;"
+                        if es_ent
+                        else "color: #f8fafc;"
                     )
 
-                    # Ordenamiento prioritario:
-                    # 0 = Pago Pendiente (fijados arriba hasta que paguen)
-                    # 1 = Ya pagado, pero falta entregar
-                    # 2 = Entregado Y Pagado (liberados hasta abajo)
-                    def clave_prioridad_ruta(p):
-                        if not p["pagado"]:
-                            grupo = 0
-                        elif not p["entregado"]:
-                            grupo = 1
-                        else:
-                            grupo = 2
-                        return (grupo, p["idx_original"])
+                    meta_items = [
+                        f"TICKET #{ped['folio']}",
+                        ped["modalidad"],
+                    ]
+                    if ped["nota"]:
+                        meta_items.append(ped["nota"])
+                    txt_meta = " · ".join(meta_items)
 
-                    pedidos_ordenados_rep = sorted(
-                        pedidos_ruta_lista, key=clave_prioridad_ruta
+                    st.markdown(
+                        f"""
+                        <div class="{clase_card}">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <div style="font-size:15px; font-weight:900; {estilo_cli}">
+                                    <span class="{clase_num}">#{idx_vis + 1}</span>{ped['cliente']}
+                                </div>
+                                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                    <span class="pro-pill-dia">{ped['dia']}</span>
+                                    <span class="{clase_paq}">{txt_paq}</span>
+                                </div>
+                            </div>
+                            <div style="font-size:11px; font-weight:700; color:#94a3b8; margin-top:5px;">{txt_meta}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
                     )
 
-                    st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
-
-                    mostro_sep_liberados = False
-                    items_renderizados_rep = 0
-
-                    for num_visual, ped in enumerate(
-                        pedidos_ordenados_rep, start=1
-                    ):
-                        if (
-                            filtro_estado_rep == "SOLO PAGO PENDIENTE"
-                            and ped["pagado"]
+                    # Fila de controles: ▲ Subir | ▼ Bajar | Botón Entregado
+                    c_up, c_down, c_check = st.columns([0.16, 0.16, 0.68])
+                    with c_up:
+                        if st.button(
+                            "▲",
+                            key=f"btn_up_ruta_{tid_r}",
+                            disabled=(idx_vis == 0),
+                            use_container_width=True,
+                            help="Subir parada en el recorrido",
                         ):
-                            continue
-                        if (
-                            filtro_estado_rep == "FALTAN ENTREGAR"
-                            and ped["entregado"]
+                            mover_parada_ruta(tid_r, -1, ids_visibles_ruta)
+                            st.rerun()
+                    with c_down:
+                        if st.button(
+                            "▼",
+                            key=f"btn_down_ruta_{tid_r}",
+                            disabled=(idx_vis == len(paradas_visibles) - 1),
+                            use_container_width=True,
+                            help="Bajar parada en el recorrido",
                         ):
-                            continue
-                        if filtro_estado_rep == "YA LIBERADOS" and not (
-                            ped["entregado"] and ped["pagado"]
-                        ):
-                            continue
-
-                        items_renderizados_rep += 1
-                        liberado = ped["entregado"] and ped["pagado"]
-
-                        if (
-                            liberado
-                            and not mostro_sep_liberados
-                            and filtro_estado_rep == "TODOS"
-                        ):
-                            mostro_sep_liberados = True
-                            st.markdown(
-                                '<div style="display: flex; align-items: center; gap: 8px; margin: 14px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.35);"></div><span style="font-size: 10px; font-weight: 900; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">ENTREGADOS Y PAGADOS (LIBERADOS)</span><div style="flex: 1; height: 1px; background: rgba(52, 211, 153, 0.35);"></div></div>',
-                                unsafe_allow_html=True,
-                            )
-
-                        if liberado:
-                            clase_card_rep = "ruta-item-card liberado"
-                        elif not ped["pagado"]:
-                            clase_card_rep = "ruta-item-card pago-pendiente"
-                        else:
-                            clase_card_rep = "ruta-item-card"
-
-                        clase_paq_rep = (
-                            "ruta-badge-paq ok"
-                            if ped["entregado"]
-                            else "ruta-badge-paq"
+                            mover_parada_ruta(tid_r, 1, ids_visibles_ruta)
+                            st.rerun()
+                    with c_check:
+                        cls_ent = f"ruta-ent-{tid_r}"
+                        bg_e = "#059669" if es_ent else "#1e293b"
+                        brd_e = "#34d399" if es_ent else "#38bdf8"
+                        st.markdown(
+                            f'<style>div.element-container:has(.{cls_ent}) + div.element-container button {{ background-color: {bg_e} !important; background: {bg_e} !important; border: 1.5px solid {brd_e} !important; height: 34px !important; min-height: 34px !important; }}</style>'
+                            f'<div class="ruta-btn-anchor {cls_ent}" data-kds-offline-action="toggle_entrega_ruta" data-kds-offline-target="{tid_r}"></div>',
+                            unsafe_allow_html=True,
                         )
-                        txt_paq_rep = (
+                        lbl_ent = (
+                            "✓ ENTREGADO"
+                            if es_ent
+                            else "MARCAR COMO ENTREGADO"
+                        )
+                        if st.button(
+                            lbl_ent,
+                            key=f"btn_ruta_ent_{tid_r}",
+                            use_container_width=True,
+                        ):
+                            alternar_entrega_ruta(tid_r)
+                            st.rerun()
+
+                    st.markdown(
+                        "<div style='height:4px;'></div>",
+                        unsafe_allow_html=True,
+                    )
+
+                if not paradas_visibles:
+                    st.success(
+                        "Todas las paradas filtradas ya fueron entregadas."
+                    )
+            else:
+                st.info(
+                    "Aún no hay pedidos con nombre y día asignados para esta vista. Configúralos en Gestión de Tickets para que aparezcan aquí."
+                )
+
+        # ------------------------------------------
+        # PESTAÑA 1C: PAGOS PENDIENTES (CRÉDITOS Y COBRANZA APARTE)
+        # ------------------------------------------
+        with tab_pagos_pendientes:
+            st.markdown(
+                """
+                <div class="pro-section-banner">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="width:40px; height:40px; border-radius:12px; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.4); display:flex; align-items:center; justify-content:center; color:#fbbf24;">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                        </div>
+                        <div>
+                            <h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px;">PAGOS PENDIENTES Y CRÉDITOS</h3>
+                            <p style="margin: 2px 0 0 0; font-size: 11px; font-weight: 700; color: #94a3b8;">Control separado de clientes con saldo pendiente. Al marcar como pagado baja al historial.</p>
+                        </div>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            if pedidos_configurados:
+                pendientes_cobro = [
+                    p for p in pedidos_configurados if not p["pagado"]
+                ]
+                ya_cobrados = [p for p in pedidos_configurados if p["pagado"]]
+
+                saldo_total_pend = sum(p["monto"] for p in pendientes_cobro)
+                saldo_total_cobrado = sum(p["monto"] for p in ya_cobrados)
+
+                pk1, pk2, pk3 = st.columns(3)
+                with pk1:
+                    st.markdown(
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#fbbf24;">{len(pendientes_cobro)}</div><div class="pro-kpi-label">Clientes por Cobrar</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                with pk2:
+                    st.markdown(
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#f87171;">${saldo_total_pend:,.2f}</div><div class="pro-kpi-label">Saldo Pendiente</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                with pk3:
+                    st.markdown(
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#34d399;">${saldo_total_cobrado:,.2f}</div><div class="pro-kpi-label">Cobrado ({len(ya_cobrados)})</div></div>',
+                        unsafe_allow_html=True,
+                    )
+
+                st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+
+                if pendientes_cobro:
+                    st.markdown("#### POR COBRAR")
+                    for ped_c in pendientes_cobro:
+                        tid_c = ped_c["ticket_id"]
+                        txt_paq_c = (
                             "1 PAQUETE"
-                            if ped["paquetes"] == 1
-                            else f"{ped['paquetes']} PAQUETES"
+                            if ped_c["paquetes"] == 1
+                            else f"{ped_c['paquetes']} PAQUETES"
                         )
-
-                        badge_pago_rep = (
-                            '<span class="ruta-badge-pagado">PAGADO</span>'
-                            if ped["pagado"]
-                            else '<span class="ruta-badge-debe">PAGO PENDIENTE</span>'
+                        estado_ent_txt = (
+                            "ENTREGADO"
+                            if ped_c["entregado"]
+                            else "PENDIENTE ENTREGA"
                         )
-
-                        estilo_titulo_rep = (
-                            "text-decoration: line-through; color: #94a3b8;"
-                            if liberado
-                            else "color: #ffffff;"
+                        monto_str = (
+                            f"${ped_c['monto']:,.2f}"
+                            if ped_c["monto"] > 0
+                            else "MONTO N/D"
                         )
-
-                        sub_items_rep = [f"TICKET #{ped['folio']}"]
-                        if ped["dia"] != "SIN ASIGNAR":
-                            sub_items_rep.append(ped["dia"])
-                        if ped["monto"] > 0:
-                            sub_items_rep.append(f"${ped['monto']:,.2f}")
-                        if ped["nota"]:
-                            sub_items_rep.append(ped["nota"])
-                        txt_sub_rep = " · ".join(sub_items_rep)
 
                         st.markdown(
                             f"""
-                            <div class="{clase_card_rep}">
+                            <div class="pro-debt-card">
                                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                                    <div style="font-size:15px; font-weight:900; {estilo_titulo_rep}">
-                                        <span style="color:#38bdf8;">#{num_visual}</span> {ped['cliente']}
+                                    <div style="font-size:15px; font-weight:900; color:#f8fafc;">
+                                        {ped_c['cliente']}
                                     </div>
                                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                        {badge_pago_rep}
-                                        <span class="{clase_paq_rep}">{txt_paq_rep}</span>
+                                        <span class="pro-pill-debe">{monto_str} · PAGO PENDIENTE</span>
+                                        <span class="pro-pill-dia">{ped_c['dia']}</span>
                                     </div>
                                 </div>
-                                <div style="font-size:11px; font-weight:700; color:#94a3b8; margin-top:4px;">{txt_sub_rep}</div>
+                                <div style="font-size:11px; font-weight:700; color:#94a3b8; margin-top:4px;">
+                                    TICKET #{ped_c['folio']} · {txt_paq_c} · {estado_ent_txt}
+                                </div>
                             </div>
                             """,
                             unsafe_allow_html=True,
                         )
 
-                        # Dos botones táctiles por pedido: Entregado | Pagado
-                        tid_btn = ped["ticket_id"]
-                        c_b1, c_b2 = st.columns(2)
-                        with c_b1:
-                            cls_ent = f"ruta-ent-{tid_btn}"
-                            bg_e = "#047857" if ped["entregado"] else "#1e293b"
-                            brd_e = "#34d399" if ped["entregado"] else "#475569"
-                            st.markdown(
-                                f'<style>div.element-container:has(.{cls_ent}) + div.element-container button {{ background-color: {bg_e} !important; background: {bg_e} !important; border: 1.5px solid {brd_e} !important; height: 36px !important; min-height: 36px !important; }}</style>'
-                                f'<div class="ruta-btn-anchor {cls_ent}" data-kds-offline-action="toggle_entrega_ruta" data-kds-offline-target="{tid_btn}"></div>',
-                                unsafe_allow_html=True,
-                            )
-                            lbl_ent = (
-                                "✓ ENTREGADO"
-                                if ped["entregado"]
-                                else "MARCAR ENTREGADO"
-                            )
-                            if st.button(
-                                lbl_ent,
-                                key=f"btn_ruta_ent_{tid_btn}",
-                                use_container_width=True,
-                            ):
-                                alternar_entrega_ruta(tid_btn)
-                                st.rerun()
-
-                        with c_b2:
-                            cls_pag = f"ruta-pag-{tid_btn}"
-                            bg_p = "#15803d" if ped["pagado"] else "#b91c1c"
-                            brd_p = "#4ade80" if ped["pagado"] else "#f87171"
-                            st.markdown(
-                                f'<style>div.element-container:has(.{cls_pag}) + div.element-container button {{ background-color: {bg_p} !important; background: {bg_p} !important; border: 1.5px solid {brd_p} !important; height: 36px !important; min-height: 36px !important; }}</style>'
-                                f'<div class="ruta-btn-anchor {cls_pag}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_btn}"></div>',
-                                unsafe_allow_html=True,
-                            )
-                            lbl_pag = (
-                                "✓ PAGADO" if ped["pagado"] else "PAGO PENDIENTE"
-                            )
-                            if st.button(
-                                lbl_pag,
-                                key=f"btn_ruta_pag_{tid_btn}",
-                                use_container_width=True,
-                            ):
-                                alternar_pago_ruta(tid_btn)
-                                st.rerun()
+                        cls_pag_c = f"ruta-pag-{tid_c}"
+                        st.markdown(
+                            f'<style>div.element-container:has(.{cls_pag_c}) + div.element-container button {{ background-color: #1e293b !important; background: #1e293b !important; border: 1.5px solid #f59e0b !important; color: #fbbf24 !important; height: 34px !important; min-height: 34px !important; }}</style>'
+                            f'<div class="ruta-btn-anchor {cls_pag_c}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_c}"></div>',
+                            unsafe_allow_html=True,
+                        )
+                        if st.button(
+                            "MARCAR COMO PAGADO",
+                            key=f"btn_cobrar_ped_{tid_c}",
+                            use_container_width=True,
+                        ):
+                            alternar_pago_ruta(tid_c)
+                            st.rerun()
 
                         st.markdown(
                             "<div style='height:4px;'></div>",
                             unsafe_allow_html=True,
                         )
-
-                    if items_renderizados_rep == 0:
-                        st.info(
-                            "No hay pedidos que coincidan con el filtro seleccionado."
-                        )
                 else:
-                    st.info(
-                        "No hay pedidos registrados para esta selección de ruta o día."
-                    )
+                    st.success("No tienes pagos pendientes registrados.")
+
+                if ya_cobrados:
+                    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+                    st.markdown("#### PAGADOS")
+                    for ped_p in ya_cobrados:
+                        tid_p_ok = ped_p["ticket_id"]
+                        monto_p_str = (
+                            f"${ped_p['monto']:,.2f}"
+                            if ped_p["monto"] > 0
+                            else ""
+                        )
+
+                        st.markdown(
+                            f"""
+                            <div class="pro-debt-card paid">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                                    <div style="font-size:14px; font-weight:800; color:#94a3b8; text-decoration:line-through;">
+                                        {ped_p['cliente']}
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:6px;">
+                                        <span class="pro-pill-pagado">✓ PAGADO {monto_p_str}</span>
+                                        <span class="pro-pill-dia">{ped_p['dia']}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+
+                        cls_rev_p = f"ruta-pag-rev-{tid_p_ok}"
+                        st.markdown(
+                            f'<style>div.element-container:has(.{cls_rev_p}) + div.element-container button {{ background-color: #111827 !important; background: #111827 !important; border: 1px solid #334155 !important; color: #94a3b8 !important; height: 30px !important; min-height: 30px !important; font-size: 11px !important; }}</style>'
+                            f'<div class="ruta-btn-anchor {cls_rev_p}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_p_ok}"></div>',
+                            unsafe_allow_html=True,
+                        )
+                        if st.button(
+                            "REGRESAR A PAGO PENDIENTE",
+                            key=f"btn_revertir_pago_{tid_p_ok}",
+                            use_container_width=True,
+                        ):
+                            alternar_pago_ruta(tid_p_ok)
+                            st.rerun()
             else:
-                st.info("Sin pedidos en este periodo.")
+                st.info(
+                    "No hay pedidos asignados con cliente y día todavía."
+                )
 
     # ==========================================
     # SECCIÓN 2: AJUSTES
@@ -3433,7 +3633,7 @@ def renderizar_aplicacion():
 
         st.markdown("---")
 
-        # 2. CREAR Y ADMINISTRAR TICKETS MANUALES (DEBAJO DEL REPORTE DE RENDIMIENTO)
+        # 2. CREAR Y ADMINISTRAR TICKETS MANUALES
         st.markdown(
             """
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
@@ -3570,6 +3770,8 @@ def renderizar_aplicacion():
                         estado_global["paquetes_tickets"].pop(tm_id, None)
                         estado_global["entregas_ruta_tickets"].discard(tm_id)
                         estado_global["pagos_ruta_tickets"].discard(tm_id)
+                        if tm_id in estado_global.get("orden_ruta_tickets", []):
+                            estado_global["orden_ruta_tickets"].remove(tm_id)
                         estado_global["titulos_personalizados_tickets"].pop(
                             tm_id, None
                         )
