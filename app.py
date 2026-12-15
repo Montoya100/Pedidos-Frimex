@@ -126,6 +126,10 @@ def guardar_estado_operativo_disco(estado):
                 estado.get("entregas_ruta_tickets", set())
             ),
             "pagos_ruta_tickets": list(estado.get("pagos_ruta_tickets", set())),
+            "abonos_ruta_tickets": estado.get("abonos_ruta_tickets", {}),
+            "montos_manuales_tickets": estado.get(
+                "montos_manuales_tickets", {}
+            ),
             "orden_ruta_tickets": estado.get("orden_ruta_tickets", []),
             "asignaciones_productos": estado.get("asignaciones_productos", {}),
             "urgentes_activos": list(estado.get("urgentes_activos", set())),
@@ -227,6 +231,8 @@ def obtener_estado_global():
         "paquetes_tickets": op.get("paquetes_tickets", {}),
         "entregas_ruta_tickets": set(op.get("entregas_ruta_tickets", [])),
         "pagos_ruta_tickets": set(op.get("pagos_ruta_tickets", [])),
+        "abonos_ruta_tickets": op.get("abonos_ruta_tickets", {}),
+        "montos_manuales_tickets": op.get("montos_manuales_tickets", {}),
         "orden_ruta_tickets": op.get("orden_ruta_tickets", []),
         "colaboradores": config_guardada.get(
             "colaboradores",
@@ -282,6 +288,8 @@ for k_def, v_def in [
     ("paquetes_tickets", {}),
     ("entregas_ruta_tickets", set()),
     ("pagos_ruta_tickets", set()),
+    ("abonos_ruta_tickets", {}),
+    ("montos_manuales_tickets", {}),
     ("orden_ruta_tickets", []),
     ("tipos_entrega_tickets", {}),
     ("notas_personalizadas_tickets", {}),
@@ -626,6 +634,10 @@ def aplicar_corte_hermetico(momento_corte_utc, limpiar_contenido=True):
                 "entregas_ruta_tickets"
             ].copy(),
             "pagos_ruta_tickets": estado_global["pagos_ruta_tickets"].copy(),
+            "abonos_ruta_tickets": estado_global["abonos_ruta_tickets"].copy(),
+            "montos_manuales_tickets": estado_global[
+                "montos_manuales_tickets"
+            ].copy(),
             "orden_ruta_tickets": list(
                 estado_global.get("orden_ruta_tickets", [])
             ),
@@ -673,6 +685,8 @@ def aplicar_corte_hermetico(momento_corte_utc, limpiar_contenido=True):
         estado_global["paquetes_tickets"].clear()
         estado_global["entregas_ruta_tickets"].clear()
         estado_global["pagos_ruta_tickets"].clear()
+        estado_global["abonos_ruta_tickets"].clear()
+        estado_global["montos_manuales_tickets"].clear()
         estado_global["orden_ruta_tickets"].clear()
         estado_global["asignaciones_productos"].clear()
         estado_global["urgentes_activos"].clear()
@@ -731,6 +745,12 @@ def restaurar_estado():
         )
         estado_global["pagos_ruta_tickets"] = (
             estado_global["respaldo"].get("pagos_ruta_tickets", set()).copy()
+        )
+        estado_global["abonos_ruta_tickets"] = (
+            estado_global["respaldo"].get("abonos_ruta_tickets", {}).copy()
+        )
+        estado_global["montos_manuales_tickets"] = (
+            estado_global["respaldo"].get("montos_manuales_tickets", {}).copy()
         )
         estado_global["orden_ruta_tickets"] = list(
             estado_global["respaldo"].get("orden_ruta_tickets", [])
@@ -843,6 +863,40 @@ def alternar_pago_ruta(ticket_id):
         estado_global["pagos_ruta_tickets"].add(ticket_id)
         st.toast("Pedido marcado como PAGADO")
     disparar_sync()
+
+
+def registrar_abono_ticket(ticket_id, monto_abono, monto_total_pedido):
+    if monto_abono <= 0:
+        st.toast("Ingresa un abono mayor a $0")
+        return
+    abono_previo = float(
+        estado_global["abonos_ruta_tickets"].get(ticket_id, 0.0)
+    )
+    nuevo_abono_acumulado = round(abono_previo + float(monto_abono), 2)
+    estado_global["abonos_ruta_tickets"][ticket_id] = nuevo_abono_acumulado
+
+    if monto_total_pedido > 0 and nuevo_abono_acumulado >= monto_total_pedido:
+        estado_global["pagos_ruta_tickets"].add(ticket_id)
+        st.toast("¡Liquidado! Pedido marcado como PAGADO")
+    else:
+        estado_global["pagos_ruta_tickets"].discard(ticket_id)
+        if monto_total_pedido > 0:
+            restante = max(0.0, monto_total_pedido - nuevo_abono_acumulado)
+            st.toast(
+                f"Abono registrado · Quedan ${restante:,.2f} pendientes"
+            )
+        else:
+            st.toast(
+                f"Abono acumulado de ${nuevo_abono_acumulado:,.2f} registrado"
+            )
+    disparar_sync()
+
+
+def limpiar_abonos_ticket(ticket_id):
+    estado_global["abonos_ruta_tickets"].pop(ticket_id, None)
+    estado_global["pagos_ruta_tickets"].discard(ticket_id)
+    disparar_sync()
+    st.toast("Abonos reiniciados a $0.00")
 
 
 def mover_parada_ruta(ticket_id, direccion, ids_visibles_actuales):
@@ -1485,9 +1539,20 @@ st.markdown(
         white-space: nowrap;
     }
     .pro-pill-debe {
-        background: rgba(245, 158, 11, 0.18);
-        border: 1px solid rgba(251, 191, 36, 0.55);
-        color: #fde047;
+        background: rgba(220, 38, 38, 0.22);
+        border: 1px solid rgba(248, 113, 113, 0.55);
+        color: #fecaca;
+        font-size: 10.5px;
+        font-weight: 900;
+        padding: 3px 9px;
+        border-radius: 6px;
+        letter-spacing: 0.4px;
+        white-space: nowrap;
+    }
+    .pro-pill-abono {
+        background: rgba(245, 158, 11, 0.2);
+        border: 1px solid rgba(251, 191, 36, 0.5);
+        color: #fde68a;
         font-size: 10.5px;
         font-weight: 900;
         padding: 3px 9px;
@@ -1509,8 +1574,8 @@ st.markdown(
 
     .pro-debt-card {
         background: #111827;
-        border: 1px solid rgba(245, 158, 11, 0.35);
-        border-left: 5px solid #f59e0b;
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        border-left: 5px solid #dc2626;
         border-radius: 13px;
         padding: 12px 14px;
         margin-bottom: 6px;
@@ -2204,7 +2269,24 @@ def renderizar_aplicacion():
                 paquetes_p = int(
                     estado_global["paquetes_tickets"].get(tid_p, 1)
                 )
-                monto_p = float(rec_p.get("total_money", 0) or 0.0)
+                monto_api_p = float(rec_p.get("total_money", 0) or 0.0)
+                monto_manual_p = float(
+                    estado_global["montos_manuales_tickets"].get(tid_p, 0.0)
+                    or 0.0
+                )
+                monto_total_p = (
+                    monto_api_p if monto_api_p > 0 else monto_manual_p
+                )
+                abonado_p = float(
+                    estado_global["abonos_ruta_tickets"].get(tid_p, 0.0) or 0.0
+                )
+                pagado_flag = tid_p in estado_global["pagos_ruta_tickets"]
+                if pagado_flag and monto_total_p > 0 and abonado_p < monto_total_p:
+                    abonado_efectivo = monto_total_p
+                else:
+                    abonado_efectivo = abonado_p
+                saldo_restante_p = max(0.0, monto_total_p - abonado_efectivo)
+
                 pedidos_configurados.append({
                     "idx_original": idx_p,
                     "ticket_id": tid_p,
@@ -2213,11 +2295,13 @@ def renderizar_aplicacion():
                     "dia": dia_efectivo,
                     "modalidad": modalidad_efectiva,
                     "paquetes": paquetes_p,
-                    "monto": monto_p,
+                    "monto": monto_total_p,
+                    "abonado": abonado_efectivo,
+                    "saldo_restante": saldo_restante_p,
                     "nota": nota_p,
                     "entregado": tid_p
                     in estado_global["entregas_ruta_tickets"],
-                    "pagado": tid_p in estado_global["pagos_ruta_tickets"],
+                    "pagado": pagado_flag,
                 })
 
         total_pagos_pend_badge = sum(
@@ -3218,7 +3302,7 @@ def renderizar_aplicacion():
                 st.info("Sin tickets en este periodo.")
 
         # ------------------------------------------
-        # SUBPESTAÑA 1B: RUTA (ORDEN MANUAL + CAMIONCITO OUTLINE + ENTREGA Y COBRO)
+        # SUBPESTAÑA 1B: RUTA (ORDEN MANUAL + CAMIONCITO OUTLINE + ENTREGA Y COBRO ROJO SIN CONTORNO)
         # ------------------------------------------
         elif subtab_activa == "RUTA":
             fecha_hoy_rep = ahora_mexico.strftime("%d/%m/%Y")
@@ -3313,7 +3397,7 @@ def renderizar_aplicacion():
                     )
                 with rk3:
                     st.markdown(
-                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#fbbf24;">{pagos_pend_en_ruta}</div><div class="pro-kpi-label">Pagos Pendientes</div></div>',
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#f87171;">{pagos_pend_en_ruta}</div><div class="pro-kpi-label">Pagos Pendientes</div></div>',
                         unsafe_allow_html=True,
                     )
 
@@ -3394,24 +3478,33 @@ def renderizar_aplicacion():
                         else "color: #ffffff;"
                     )
 
-                    # Camioncito outline para ruta o tienda outline para pasar a recoger
                     if ped["modalidad"] == "PASAR A RECOGER":
                         icono_entrega_svg = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
                     else:
                         icono_entrega_svg = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
 
-                    badge_pago_ruta = (
-                        '<span class="pro-pill-pagado">✓ PAGADO</span>'
-                        if es_pag
-                        else '<span class="pro-pill-debe">PAGO PENDIENTE</span>'
-                    )
+                    if es_pag:
+                        badge_pago_ruta = (
+                            '<span class="pro-pill-pagado">✓ PAGADO</span>'
+                        )
+                    elif ped["abonado"] > 0 and ped["monto"] > 0:
+                        badge_pago_ruta = f'<span class="pro-pill-abono">RESTAN ${ped["saldo_restante"]:,.2f}</span>'
+                    else:
+                        badge_pago_ruta = (
+                            '<span class="pro-pill-debe">PAGO PENDIENTE</span>'
+                        )
 
                     meta_items = [
                         f"TICKET #{ped['folio']}",
                         ped["modalidad"],
                     ]
                     if ped["monto"] > 0:
-                        meta_items.append(f"${ped['monto']:,.2f}")
+                        if ped["abonado"] > 0 and not es_pag:
+                            meta_items.append(
+                                f"TOTAL ${ped['monto']:,.2f} (ABONO ${ped['abonado']:,.2f})"
+                            )
+                        else:
+                            meta_items.append(f"${ped['monto']:,.2f}")
                     if ped["nota"]:
                         meta_items.append(ped["nota"])
                     txt_meta = " · ".join(meta_items)
@@ -3440,7 +3533,7 @@ def renderizar_aplicacion():
                         unsafe_allow_html=True,
                     )
 
-                    # Controles rápidos: ▲ Subir | ▼ Bajar | Entregado | Pago Pendiente/Pagado
+                    # Controles rápidos: ▲ Subir | ▼ Bajar | Entregado | Pago Pendiente (rojizo sin contorno)
                     c_up, c_down, c_check, c_pay = st.columns(
                         [0.13, 0.13, 0.38, 0.36]
                     )
@@ -3483,10 +3576,14 @@ def renderizar_aplicacion():
                             st.rerun()
                     with c_pay:
                         cls_pag = f"ruta-pag-{tid_r}"
-                        bg_p = "#047857" if es_pag else "#92400e"
-                        brd_p = "#34d399" if es_pag else "#fbbf24"
+                        bg_p = "#047857" if es_pag else "#dc2626"
+                        brd_p = (
+                            "1.5px solid #34d399"
+                            if es_pag
+                            else "none"
+                        )
                         st.markdown(
-                            f'<style>div.element-container:has(.{cls_pag}) + div.element-container button {{ background-color: {bg_p} !important; background: {bg_p} !important; border: 1.5px solid {brd_p} !important; height: 34px !important; min-height: 34px !important; }}</style>'
+                            f'<style>div.element-container:has(.{cls_pag}) + div.element-container button {{ background-color: {bg_p} !important; background: {bg_p} !important; border: {brd_p} !important; color: #ffffff !important; height: 34px !important; min-height: 34px !important; }}</style>'
                             f'<div class="ruta-btn-anchor {cls_pag}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_r}"></div>',
                             unsafe_allow_html=True,
                         )
@@ -3516,19 +3613,19 @@ def renderizar_aplicacion():
                 )
 
         # ------------------------------------------
-        # SUBPESTAÑA 1C: PAGOS PENDIENTES (CRÉDITOS Y COBRANZA APARTE)
+        # SUBPESTAÑA 1C: PAGOS PENDIENTES (ABONOS PARCIALES + LIQUIDACIÓN)
         # ------------------------------------------
         elif subtab_activa == "PAGOS":
             st.markdown(
                 """
                 <div class="pro-section-banner">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <div style="width:40px; height:40px; border-radius:12px; background:rgba(245,158,11,0.18); border:1.5px solid rgba(251,191,36,0.5); display:flex; align-items:center; justify-content:center; color:#fbbf24;">
+                        <div style="width:40px; height:40px; border-radius:12px; background:rgba(220,38,38,0.22); border:1.5px solid rgba(248,113,113,0.5); display:flex; align-items:center; justify-content:center; color:#fca5a5;">
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
                         </div>
                         <div>
-                            <h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px;">PAGOS PENDIENTES Y CRÉDITOS</h3>
-                            <p style="margin: 2px 0 0 0; font-size: 11px; font-weight: 700; color: #cbd5e1;">Sincronizado en tiempo real con Ruta. Al marcar como pagado baja al historial.</p>
+                            <h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px;">PAGOS PENDIENTES Y ABONOS</h3>
+                            <p style="margin: 2px 0 0 0; font-size: 11px; font-weight: 700; color: #cbd5e1;">Registra abonos parciales (ej. $1,000 de $5,000) para ver el saldo exacto restante o liquida el total.</p>
                         </div>
                     </div>
                 </div>
@@ -3542,23 +3639,27 @@ def renderizar_aplicacion():
                 ]
                 ya_cobrados = [p for p in pedidos_configurados if p["pagado"]]
 
-                saldo_total_pend = sum(p["monto"] for p in pendientes_cobro)
-                saldo_total_cobrado = sum(p["monto"] for p in ya_cobrados)
+                saldo_total_pend = sum(
+                    p["saldo_restante"] for p in pendientes_cobro
+                )
+                saldo_total_cobrado = sum(
+                    p["abonado"] for p in pedidos_configurados
+                )
 
                 pk1, pk2, pk3 = st.columns(3)
                 with pk1:
                     st.markdown(
-                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#fbbf24;">{len(pendientes_cobro)}</div><div class="pro-kpi-label">Clientes por Cobrar</div></div>',
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#fca5a5;">{len(pendientes_cobro)}</div><div class="pro-kpi-label">Clientes por Cobrar</div></div>',
                         unsafe_allow_html=True,
                     )
                 with pk2:
                     st.markdown(
-                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#f87171;">${saldo_total_pend:,.2f}</div><div class="pro-kpi-label">Saldo Pendiente</div></div>',
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#f87171;">${saldo_total_pend:,.2f}</div><div class="pro-kpi-label">Saldo Restante</div></div>',
                         unsafe_allow_html=True,
                     )
                 with pk3:
                     st.markdown(
-                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#34d399;">${saldo_total_cobrado:,.2f}</div><div class="pro-kpi-label">Cobrado ({len(ya_cobrados)})</div></div>',
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#34d399;">${saldo_total_cobrado:,.2f}</div><div class="pro-kpi-label">Abonado / Cobrado</div></div>',
                         unsafe_allow_html=True,
                     )
 
@@ -3578,11 +3679,30 @@ def renderizar_aplicacion():
                             if ped_c["entregado"]
                             else "PENDIENTE ENTREGA"
                         )
-                        monto_str = (
-                            f"${ped_c['monto']:,.2f}"
-                            if ped_c["monto"] > 0
-                            else "MONTO N/D"
-                        )
+                        monto_tot_c = ped_c["monto"]
+                        abonado_c = ped_c["abonado"]
+                        restante_c = ped_c["saldo_restante"]
+
+                        if monto_tot_c > 0:
+                            badge_saldo_html = f'<span class="pro-pill-debe">RESTAN ${restante_c:,.2f}</span>'
+                            detalle_financiero_html = (
+                                f'<div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); font-size:11.5px; font-weight:800;">'
+                                f'<span style="color:#cbd5e1;">TOTAL: <strong style="color:#ffffff;">${monto_tot_c:,.2f}</strong></span>'
+                                f'<span style="color:#34d399;">ABONADO: <strong>${abonado_c:,.2f}</strong></span>'
+                                f'<span style="color:#fca5a5;">PENDIENTE: <strong>${restante_c:,.2f}</strong></span>'
+                                f"</div>"
+                            )
+                        else:
+                            badge_saldo_html = (
+                                f'<span class="pro-pill-abono">ABONADO ${abonado_c:,.2f}</span>'
+                                if abonado_c > 0
+                                else '<span class="pro-pill-debe">PAGO PENDIENTE</span>'
+                            )
+                            detalle_financiero_html = (
+                                f'<div style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); font-size:11px; font-weight:800; color:#fde68a;">ABONOS REGISTRADOS: ${abonado_c:,.2f} (TICKET MANUAL SIN TOTAL EN LOYVERSE)</div>'
+                                if abonado_c > 0
+                                else ""
+                            )
 
                         st.markdown(
                             f"""
@@ -3592,34 +3712,108 @@ def renderizar_aplicacion():
                                         {ped_c['cliente']}
                                     </div>
                                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                        <span class="pro-pill-debe">{monto_str} · PAGO PENDIENTE</span>
+                                        {badge_saldo_html}
                                         <span class="pro-pill-dia">{ped_c['dia']}</span>
                                     </div>
                                 </div>
                                 <div style="font-size:11px; font-weight:700; color:#94a3b8; margin-top:4px;">
                                     TICKET #{ped_c['folio']} · {txt_paq_c} · {estado_ent_txt}
                                 </div>
+                                {detalle_financiero_html}
                             </div>
                             """,
                             unsafe_allow_html=True,
                         )
 
-                        cls_pag_c = f"ruta-pag-sub-{tid_c}"
-                        st.markdown(
-                            f'<style>div.element-container:has(.{cls_pag_c}) + div.element-container button {{ background-color: #1e293b !important; background: #1e293b !important; border: 1.5px solid #f59e0b !important; color: #fbbf24 !important; height: 34px !important; min-height: 34px !important; }}</style>'
-                            f'<div class="ruta-btn-anchor {cls_pag_c}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_c}"></div>',
-                            unsafe_allow_html=True,
+                        # Si es ticket manual sin total registrado, permitir capturar total opcional
+                        if monto_tot_c <= 0:
+                            col_tot_m1, col_tot_m2 = st.columns([0.62, 0.38])
+                            with col_tot_m1:
+                                nuevo_tot_m = st.number_input(
+                                    f"Total pedido {tid_c}",
+                                    min_value=0.0,
+                                    value=0.0,
+                                    step=100.0,
+                                    format="%.2f",
+                                    label_visibility="collapsed",
+                                    key=f"inp_tot_man_{tid_c}",
+                                )
+                            with col_tot_m2:
+                                if st.button(
+                                    "FIJAR TOTAL",
+                                    key=f"btn_fijar_tot_{tid_c}",
+                                    use_container_width=True,
+                                ):
+                                    if nuevo_tot_m > 0:
+                                        estado_global[
+                                            "montos_manuales_tickets"
+                                        ][tid_c] = float(nuevo_tot_m)
+                                        disparar_sync()
+                                        st.toast(
+                                            f"Total fijado en ${nuevo_tot_m:,.2f}"
+                                        )
+                                        st.rerun()
+
+                        # Fila de Abono parcial + Liquidar completo
+                        c_ab_inp, c_ab_btn, c_liq_btn = st.columns(
+                            [0.36, 0.28, 0.36]
                         )
-                        if st.button(
-                            "MARCAR COMO PAGADO",
-                            key=f"btn_cobrar_ped_{tid_c}",
-                            use_container_width=True,
-                        ):
-                            alternar_pago_ruta(tid_c)
-                            st.rerun()
+                        with c_ab_inp:
+                            monto_abonar_val = st.number_input(
+                                f"Abono {tid_c}",
+                                min_value=0.0,
+                                value=0.0,
+                                step=100.0,
+                                format="%.2f",
+                                label_visibility="collapsed",
+                                key=f"inp_abono_{tid_c}",
+                            )
+                        with c_ab_btn:
+                            cls_ab_b = f"btn-abono-{tid_c}"
+                            st.markdown(
+                                f'<style>div.element-container:has(.{cls_ab_b}) + div.element-container button {{ background-color: #0284c7 !important; background: #0284c7 !important; border: none !important; color: #ffffff !important; height: 36px !important; min-height: 36px !important; }}</style>'
+                                f'<div class="ruta-btn-anchor {cls_ab_b}"></div>',
+                                unsafe_allow_html=True,
+                            )
+                            if st.button(
+                                "+ ABONAR",
+                                key=f"btn_reg_abono_{tid_c}",
+                                use_container_width=True,
+                            ):
+                                registrar_abono_ticket(
+                                    tid_c, monto_abonar_val, monto_tot_c
+                                )
+                                st.rerun()
+                        with c_liq_btn:
+                            cls_pag_c = f"ruta-pag-sub-{tid_c}"
+                            st.markdown(
+                                f'<style>div.element-container:has(.{cls_pag_c}) + div.element-container button {{ background-color: #059669 !important; background: #059669 !important; border: none !important; color: #ffffff !important; height: 36px !important; min-height: 36px !important; }}</style>'
+                                f'<div class="ruta-btn-anchor {cls_pag_c}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_c}"></div>',
+                                unsafe_allow_html=True,
+                            )
+                            if st.button(
+                                "✓ LIQUIDAR TODO",
+                                key=f"btn_cobrar_ped_{tid_c}",
+                                use_container_width=True,
+                            ):
+                                if monto_tot_c > 0:
+                                    estado_global["abonos_ruta_tickets"][
+                                        tid_c
+                                    ] = monto_tot_c
+                                alternar_pago_ruta(tid_c)
+                                st.rerun()
+
+                        if abonado_c > 0:
+                            if st.button(
+                                f"Reiniciar abonos de {ped_c['cliente']} ($0.00)",
+                                key=f"btn_reset_abonos_{tid_c}",
+                                use_container_width=True,
+                            ):
+                                limpiar_abonos_ticket(tid_c)
+                                st.rerun()
 
                         st.markdown(
-                            "<div style='height:4px;'></div>",
+                            "<div style='height:6px;'></div>",
                             unsafe_allow_html=True,
                         )
                 else:
@@ -3633,7 +3827,11 @@ def renderizar_aplicacion():
                         monto_p_str = (
                             f"${ped_p['monto']:,.2f}"
                             if ped_p["monto"] > 0
-                            else ""
+                            else (
+                                f"${ped_p['abonado']:,.2f}"
+                                if ped_p["abonado"] > 0
+                                else ""
+                            )
                         )
 
                         st.markdown(
@@ -3664,6 +3862,9 @@ def renderizar_aplicacion():
                             key=f"btn_revertir_pago_{tid_p_ok}",
                             use_container_width=True,
                         ):
+                            estado_global["abonos_ruta_tickets"].pop(
+                                tid_p_ok, None
+                            )
                             alternar_pago_ruta(tid_p_ok)
                             st.rerun()
             else:
@@ -3892,6 +4093,10 @@ def renderizar_aplicacion():
                         estado_global["paquetes_tickets"].pop(tm_id, None)
                         estado_global["entregas_ruta_tickets"].discard(tm_id)
                         estado_global["pagos_ruta_tickets"].discard(tm_id)
+                        estado_global["abonos_ruta_tickets"].pop(tm_id, None)
+                        estado_global["montos_manuales_tickets"].pop(
+                            tm_id, None
+                        )
                         if tm_id in estado_global.get("orden_ruta_tickets", []):
                             estado_global["orden_ruta_tickets"].remove(tm_id)
                         estado_global["titulos_personalizados_tickets"].pop(
