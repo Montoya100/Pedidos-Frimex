@@ -1,4 +1,3 @@
-
 import base64
 import json
 import os
@@ -294,8 +293,43 @@ for k_def, v_def in [
     if k_def not in estado_global:
         estado_global[k_def] = v_def
 
-if "vista_local" not in st.session_state:
+# ==========================================
+# 2A. PERMANENCIA DE PESTAÑAS Y SUBPESTAÑAS (URL QUERY PARAMS + SESSION STATE)
+# ==========================================
+VISTAS_VALIDAS = {"TABLERO", "TICKETS", "AJUSTES"}
+SUBTABS_TICKETS_VALIDAS = {"GESTION", "RUTA", "PAGOS"}
+
+vista_url = str(st.query_params.get("vista", "")).upper()
+if vista_url in VISTAS_VALIDAS:
+    st.session_state.vista_local = vista_url
+elif "vista_local" not in st.session_state:
     st.session_state.vista_local = "TABLERO"
+
+subtab_url = str(st.query_params.get("subtab", "")).upper()
+if subtab_url in SUBTABS_TICKETS_VALIDAS:
+    st.session_state.subtab_tickets_local = subtab_url
+elif "subtab_tickets_local" not in st.session_state:
+    st.session_state.subtab_tickets_local = "GESTION"
+
+
+def cambiar_vista_principal(nueva_vista):
+    if nueva_vista in VISTAS_VALIDAS:
+        st.session_state.vista_local = nueva_vista
+        st.query_params["vista"] = nueva_vista
+        if nueva_vista == "TICKETS":
+            st.query_params["subtab"] = st.session_state.get(
+                "subtab_tickets_local", "GESTION"
+            )
+
+
+def cambiar_subtab_tickets(nueva_subtab):
+    if nueva_subtab in SUBTABS_TICKETS_VALIDAS:
+        st.session_state.vista_local = "TICKETS"
+        st.session_state.subtab_tickets_local = nueva_subtab
+        st.query_params["vista"] = "TICKETS"
+        st.query_params["subtab"] = nueva_subtab
+
+
 if "ultimo_sonido_reproducido_local" not in st.session_state:
     st.session_state.ultimo_sonido_reproducido_local = estado_global.get(
         "ultimo_ping_sonido_id", 0
@@ -319,7 +353,6 @@ def inyectar_soporte_offline():
         const parentWin = window.parent;
         const STORAGE_KEY = 'mostacho_kds_offline_queue_v1';
 
-        // Limpiar cualquier banner antiguo si existiera
         const oldBanner = parentDoc.getElementById('kds-offline-banner');
         if (oldBanner) oldBanner.remove();
 
@@ -389,7 +422,6 @@ def inyectar_soporte_offline():
             }
         };
 
-        // Interceptor de acciones en tickets mientras no haya conexión
         if (!parentWin._kdsOfflineClickAttached) {
             parentDoc.addEventListener('click', function(e) {
                 if (!parentWin.navigator.onLine) {
@@ -1040,31 +1072,6 @@ st.markdown(
         color: #60a5fa !important;
     }
 
-    /* Pestañas profesionales dentro de Tickets */
-    div[data-baseweb="tab-list"] {
-        background-color: #111827 !important;
-        border-radius: 12px !important;
-        padding: 4px !important;
-        border: 1px solid rgba(255, 255, 255, 0.1) !important;
-        gap: 6px !important;
-        margin-bottom: 8px !important;
-    }
-    button[data-baseweb="tab"] {
-        border-radius: 9px !important;
-        font-weight: 800 !important;
-        font-size: 11.5px !important;
-        letter-spacing: 0.4px !important;
-        color: #94a3b8 !important;
-        padding: 8px 12px !important;
-        transition: all 0.2s ease !important;
-    }
-    button[data-baseweb="tab"][aria-selected="true"] {
-        background-color: #1e293b !important;
-        color: #38bdf8 !important;
-        border: 1px solid rgba(56, 189, 248, 0.35) !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
-    }
-
     .banner-notas-container {
         background: #121827 !important;
         border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1344,12 +1351,20 @@ st.markdown(
         border-color: #60a5fa !important;
     }
 
+    /* Botón primario activo (navegación principal y subpestañas persistentes) */
+    div[data-testid="stButton"] button[kind="primary"] {
+        background: linear-gradient(135deg, #0077ed 0%, #0284c7 100%) !important;
+        border: 1.5px solid #60a5fa !important;
+        color: #ffffff !important;
+        box-shadow: 0 3px 12px rgba(0, 119, 237, 0.42) !important;
+    }
+
     /* ==========================================
-       ESTILOS PROFESIONALES PARA RUTA Y PAGOS PENDIENTES
+       ESTILOS PROFESIONALES Y LLAMATIVOS PARA RUTA Y PAGOS PENDIENTES
        ========================================== */
     .pro-section-banner {
-        background: linear-gradient(135deg, #111827 0%, #1e293b 100%);
-        border: 1px solid rgba(148, 163, 184, 0.22);
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+        border: 1.5px solid rgba(56, 189, 248, 0.35);
         border-radius: 16px;
         padding: 14px 16px;
         margin-bottom: 12px;
@@ -1358,11 +1373,11 @@ st.markdown(
         justify-content: space-between;
         gap: 12px;
         flex-wrap: wrap;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
     }
     .pro-kpi-card {
         background: #111827;
-        border: 1px solid rgba(148, 163, 184, 0.16);
+        border: 1px solid rgba(148, 163, 184, 0.2);
         border-radius: 12px;
         padding: 10px 12px;
         text-align: center;
@@ -1383,26 +1398,120 @@ st.markdown(
         text-transform: uppercase;
         letter-spacing: 0.5px;
     }
+
+    /* Tarjeta llamativa de parada en RUTA con camioncito outline */
     .pro-stop-card {
-        background: #111827;
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        border-left: 4px solid #38bdf8;
-        border-radius: 12px;
+        background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+        border: 1.5px solid rgba(56, 189, 248, 0.48);
+        border-left: 5px solid #0ea5e9;
+        border-radius: 14px;
         padding: 12px 14px;
         margin-bottom: 6px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 6px 18px rgba(2, 132, 199, 0.22);
         transition: all 0.2s ease;
     }
     .pro-stop-card.done {
-        border-left-color: #10b981;
         background: #0d1320;
-        opacity: 0.58;
+        border: 1px solid rgba(16, 185, 129, 0.28);
+        border-left: 5px solid #10b981;
+        box-shadow: none;
+        opacity: 0.6;
     }
+    .pro-truck-icon-box {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        background: rgba(14, 165, 233, 0.2);
+        border: 1.5px solid rgba(56, 189, 248, 0.6);
+        color: #38bdf8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 0 12px rgba(14, 165, 233, 0.25);
+    }
+    .pro-truck-icon-box.done {
+        background: rgba(16, 185, 129, 0.16);
+        border-color: rgba(16, 185, 129, 0.45);
+        color: #34d399;
+        box-shadow: none;
+    }
+    .pro-stop-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 7px;
+        background: #0284c7;
+        border: 1px solid #7dd3fc;
+        color: #ffffff;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        font-weight: 900;
+        margin-right: 6px;
+    }
+    .pro-stop-num.done {
+        background: rgba(16, 185, 129, 0.2);
+        border-color: rgba(16, 185, 129, 0.45);
+        color: #34d399;
+    }
+    .pro-pill-paq {
+        background: #0284c7;
+        border: 1px solid #7dd3fc;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 900;
+        padding: 3px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+        box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+    }
+    .pro-pill-paq.done {
+        background: rgba(16, 185, 129, 0.15);
+        border-color: rgba(16, 185, 129, 0.35);
+        color: #6ee7b7;
+        box-shadow: none;
+    }
+    .pro-pill-dia {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        color: #e2e8f0;
+        font-size: 10px;
+        font-weight: 800;
+        padding: 3px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
+    }
+    .pro-pill-debe {
+        background: rgba(245, 158, 11, 0.18);
+        border: 1px solid rgba(251, 191, 36, 0.55);
+        color: #fde047;
+        font-size: 10.5px;
+        font-weight: 900;
+        padding: 3px 9px;
+        border-radius: 6px;
+        letter-spacing: 0.4px;
+        white-space: nowrap;
+    }
+    .pro-pill-pagado {
+        background: rgba(16, 185, 129, 0.18);
+        border: 1px solid rgba(52, 211, 153, 0.45);
+        color: #6ee7b7;
+        font-size: 10.5px;
+        font-weight: 900;
+        padding: 3px 9px;
+        border-radius: 6px;
+        letter-spacing: 0.4px;
+        white-space: nowrap;
+    }
+
     .pro-debt-card {
         background: #111827;
-        border: 1px solid rgba(245, 158, 11, 0.28);
-        border-left: 4px solid #f59e0b;
-        border-radius: 12px;
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        border-left: 5px solid #f59e0b;
+        border-radius: 13px;
         padding: 12px 14px;
         margin-bottom: 6px;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
@@ -1413,74 +1522,7 @@ st.markdown(
         background: #0d1320;
         opacity: 0.58;
     }
-    .pro-stop-num {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 26px;
-        height: 24px;
-        padding: 0 7px;
-        border-radius: 7px;
-        background: rgba(56, 189, 248, 0.15);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: #38bdf8;
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 12px;
-        font-weight: 900;
-        margin-right: 6px;
-    }
-    .pro-stop-num.done {
-        background: rgba(16, 185, 129, 0.15);
-        border-color: rgba(16, 185, 129, 0.35);
-        color: #34d399;
-    }
-    .pro-pill-paq {
-        background: rgba(56, 189, 248, 0.14);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: #7dd3fc;
-        font-size: 11px;
-        font-weight: 800;
-        padding: 3px 9px;
-        border-radius: 999px;
-        white-space: nowrap;
-    }
-    .pro-pill-paq.done {
-        background: rgba(16, 185, 129, 0.14);
-        border-color: rgba(16, 185, 129, 0.35);
-        color: #6ee7b7;
-    }
-    .pro-pill-dia {
-        background: #1e293b;
-        border: 1px solid rgba(148, 163, 184, 0.25);
-        color: #cbd5e1;
-        font-size: 10px;
-        font-weight: 800;
-        padding: 3px 8px;
-        border-radius: 6px;
-        white-space: nowrap;
-    }
-    .pro-pill-debe {
-        background: rgba(245, 158, 11, 0.16);
-        border: 1px solid rgba(245, 158, 11, 0.45);
-        color: #fbbf24;
-        font-size: 10.5px;
-        font-weight: 900;
-        padding: 3px 9px;
-        border-radius: 6px;
-        letter-spacing: 0.4px;
-        white-space: nowrap;
-    }
-    .pro-pill-pagado {
-        background: rgba(16, 185, 129, 0.16);
-        border: 1px solid rgba(16, 185, 129, 0.4);
-        color: #34d399;
-        font-size: 10.5px;
-        font-weight: 900;
-        padding: 3px 9px;
-        border-radius: 6px;
-        letter-spacing: 0.4px;
-        white-space: nowrap;
-    }
+
     div.element-container:has(.ruta-btn-anchor) {
         display: none !important;
         height: 0 !important;
@@ -1673,7 +1715,7 @@ st.markdown(
         letter-spacing: 0.4px !important;
     }
 
-    /* Botón FAB flotante con puntito de estado ONLINE/OFFLINE integrado */
+    /* Botón FAB flotante con puntito ONLINE/OFFLINE integrado */
     .fab-pendientes-floating {
         position: fixed;
         bottom: 68px;
@@ -2040,32 +2082,35 @@ def renderizar_aplicacion():
         with c_nav1:
             if st.button(
                 "TABLERO",
+                key="nav_main_tablero",
                 use_container_width=True,
                 type="primary"
                 if st.session_state.vista_local == "TABLERO"
                 else "secondary",
             ):
-                st.session_state.vista_local = "TABLERO"
+                cambiar_vista_principal("TABLERO")
                 st.rerun()
         with c_nav2:
             if st.button(
                 "TICKETS",
+                key="nav_main_tickets",
                 use_container_width=True,
                 type="primary"
                 if st.session_state.vista_local == "TICKETS"
                 else "secondary",
             ):
-                st.session_state.vista_local = "TICKETS"
+                cambiar_vista_principal("TICKETS")
                 st.rerun()
         with c_nav3:
             if st.button(
                 "AJUSTES",
+                key="nav_main_ajustes",
                 use_container_width=True,
                 type="primary"
                 if st.session_state.vista_local == "AJUSTES"
                 else "secondary",
             ):
-                st.session_state.vista_local = "AJUSTES"
+                cambiar_vista_principal("AJUSTES")
                 st.rerun()
 
     # BANNER DE NOTAS
@@ -2117,16 +2162,10 @@ def renderizar_aplicacion():
     )
 
     # ==========================================
-    # SECCIÓN 1: GESTIÓN DE TICKETS + RUTA + PAGOS PENDIENTES
+    # SECCIÓN 1: GESTIÓN DE TICKETS + RUTA + PAGOS PENDIENTES (CON PERMANENCIA DE PESTAÑA)
     # ==========================================
     if st.session_state.vista_local == "TICKETS":
         st.markdown('<div id="ancla-tickets-top"></div>', unsafe_allow_html=True)
-
-        tab_gestion_tickets, tab_ruta_entregas, tab_pagos_pendientes = st.tabs([
-            "GESTIÓN DE TICKETS",
-            "RUTA",
-            "PAGOS PENDIENTES",
-        ])
 
         # Preparar datos unificados de pedidos configurados para RUTA y PAGOS PENDIENTES
         pedidos_configurados = []
@@ -2181,10 +2220,52 @@ def renderizar_aplicacion():
                     "pagado": tid_p in estado_global["pagos_ruta_tickets"],
                 })
 
+        total_pagos_pend_badge = sum(
+            1 for p in pedidos_configurados if not p["pagado"]
+        )
+        subtab_activa = st.session_state.get("subtab_tickets_local", "GESTION")
+
+        # Barra de subpestañas persistente (no se resetea al autorefrescar cada 3s)
+        c_sub1, c_sub2, c_sub3 = st.columns(3)
+        with c_sub1:
+            if st.button(
+                "GESTIÓN DE TICKETS",
+                key="subtab_btn_gestion",
+                use_container_width=True,
+                type="primary" if subtab_activa == "GESTION" else "secondary",
+            ):
+                cambiar_subtab_tickets("GESTION")
+                st.rerun()
+        with c_sub2:
+            if st.button(
+                "RUTA",
+                key="subtab_btn_ruta",
+                use_container_width=True,
+                type="primary" if subtab_activa == "RUTA" else "secondary",
+            ):
+                cambiar_subtab_tickets("RUTA")
+                st.rerun()
+        with c_sub3:
+            lbl_pagos_tab = (
+                f"PAGOS PENDIENTES ({total_pagos_pend_badge})"
+                if total_pagos_pend_badge > 0
+                else "PAGOS PENDIENTES"
+            )
+            if st.button(
+                lbl_pagos_tab,
+                key="subtab_btn_pagos",
+                use_container_width=True,
+                type="primary" if subtab_activa == "PAGOS" else "secondary",
+            ):
+                cambiar_subtab_tickets("PAGOS")
+                st.rerun()
+
+        st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+
         # ------------------------------------------
-        # PESTAÑA 1A: GESTIÓN DE TICKETS
+        # SUBPESTAÑA 1A: GESTIÓN DE TICKETS
         # ------------------------------------------
-        with tab_gestion_tickets:
+        if subtab_activa == "GESTION":
             st.markdown("### GESTIÓN DE TICKETS")
             st.markdown(
                 "<p style='color: #9ca3af; font-size: 11px;'>Control independiente de los pedidos, cápsula de días de entrega, fijado en cabecera y control de paquetes por pedido.</p>",
@@ -3137,9 +3218,9 @@ def renderizar_aplicacion():
                 st.info("Sin tickets en este periodo.")
 
         # ------------------------------------------
-        # PESTAÑA 1B: RUTA (ORDEN MANUAL DE RECORRIDO + CHECKLIST DE ENTREGAS)
+        # SUBPESTAÑA 1B: RUTA (ORDEN MANUAL + CAMIONCITO OUTLINE + ENTREGA Y COBRO)
         # ------------------------------------------
-        with tab_ruta_entregas:
+        elif subtab_activa == "RUTA":
             fecha_hoy_rep = ahora_mexico.strftime("%d/%m/%Y")
             st.markdown(
                 f"""
@@ -3149,9 +3230,9 @@ def renderizar_aplicacion():
                         <div>
                             <div style="display:flex; align-items:center; gap:8px;">
                                 <h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px;">RUTA DE ENTREGA</h3>
-                                <span style="background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.35); color:#38bdf8; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">{fecha_hoy_rep}</span>
+                                <span style="background: rgba(56,189,248,0.2); border: 1px solid rgba(56,189,248,0.45); color:#7dd3fc; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">{fecha_hoy_rep}</span>
                             </div>
-                            <p style="margin: 3px 0 0 0; font-size: 11px; font-weight: 700; color: #94a3b8;">Solo pedidos asignados con cliente y día · Ordena tus paradas con ▲ y ▼ según tu recorrido.</p>
+                            <p style="margin: 3px 0 0 0; font-size: 11px; font-weight: 700; color: #cbd5e1;">Pedidos con cliente y día asignado · Ordena con ▲ y ▼ y controla entregas y pagos al momento.</p>
                         </div>
                     </div>
                 </div>
@@ -3186,7 +3267,6 @@ def renderizar_aplicacion():
                     key="chk_solo_pend_ruta",
                 )
 
-            # Filtrar pedidos configurados según día y modalidad
             pedidos_filtrados_ruta = []
             for p in pedidos_configurados:
                 if (
@@ -3216,24 +3296,24 @@ def renderizar_aplicacion():
                     for p in pedidos_filtrados_ruta
                     if not p["entregado"]
                 )
-                paquetes_totales_ruta = sum(
-                    p["paquetes"] for p in pedidos_filtrados_ruta
+                pagos_pend_en_ruta = sum(
+                    1 for p in pedidos_filtrados_ruta if not p["pagado"]
                 )
 
                 rk1, rk2, rk3 = st.columns(3)
                 with rk1:
                     st.markdown(
-                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#38bdf8;">{entregadas_paradas} / {total_paradas}</div><div class="pro-kpi-label">Paradas Completadas</div></div>',
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#38bdf8;">{entregadas_paradas} / {total_paradas}</div><div class="pro-kpi-label">Entregas Listas</div></div>',
                         unsafe_allow_html=True,
                     )
                 with rk2:
                     st.markdown(
-                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#fbbf24;">{paquetes_por_bajar}</div><div class="pro-kpi-label">Paquetes Restantes</div></div>',
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#7dd3fc;">{paquetes_por_bajar}</div><div class="pro-kpi-label">Paquetes Restantes</div></div>',
                         unsafe_allow_html=True,
                     )
                 with rk3:
                     st.markdown(
-                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#34d399;">{paquetes_totales_ruta}</div><div class="pro-kpi-label">Paquetes Totales</div></div>',
+                        f'<div class="pro-kpi-card"><div class="pro-kpi-value" style="color:#fbbf24;">{pagos_pend_en_ruta}</div><div class="pro-kpi-label">Pagos Pendientes</div></div>',
                         unsafe_allow_html=True,
                     )
 
@@ -3243,7 +3323,6 @@ def renderizar_aplicacion():
                     else 0
                 )
 
-                # Ordenamiento manual guardado por el usuario + entregados al final
                 orden_manual_lista = estado_global.get(
                     "orden_ruta_tickets", []
                 )
@@ -3277,6 +3356,7 @@ def renderizar_aplicacion():
                 for idx_vis, ped in enumerate(paradas_visibles):
                     tid_r = ped["ticket_id"]
                     es_ent = ped["entregado"]
+                    es_pag = ped["pagado"]
 
                     if (
                         es_ent
@@ -3285,12 +3365,17 @@ def renderizar_aplicacion():
                     ):
                         mostro_div_entregados = True
                         st.markdown(
-                            '<div style="display: flex; align-items: center; gap: 8px; margin: 14px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(16, 185, 129, 0.3);"></div><span style="font-size: 10px; font-weight: 800; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">PARADAS ENTREGADAS</span><div style="flex: 1; height: 1px; background: rgba(16, 185, 129, 0.3);"></div></div>',
+                            '<div style="display: flex; align-items: center; gap: 8px; margin: 14px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(16, 185, 129, 0.35);"></div><span style="font-size: 10px; font-weight: 800; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">PARADAS ENTREGADAS</span><div style="flex: 1; height: 1px; background: rgba(16, 185, 129, 0.35);"></div></div>',
                             unsafe_allow_html=True,
                         )
 
                     clase_card = (
                         "pro-stop-card done" if es_ent else "pro-stop-card"
+                    )
+                    clase_icon_box = (
+                        "pro-truck-icon-box done"
+                        if es_ent
+                        else "pro-truck-icon-box"
                     )
                     clase_num = (
                         "pro-stop-num done" if es_ent else "pro-stop-num"
@@ -3306,13 +3391,27 @@ def renderizar_aplicacion():
                     estilo_cli = (
                         "text-decoration: line-through; color: #94a3b8;"
                         if es_ent
-                        else "color: #f8fafc;"
+                        else "color: #ffffff;"
+                    )
+
+                    # Camioncito outline para ruta o tienda outline para pasar a recoger
+                    if ped["modalidad"] == "PASAR A RECOGER":
+                        icono_entrega_svg = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
+                    else:
+                        icono_entrega_svg = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+
+                    badge_pago_ruta = (
+                        '<span class="pro-pill-pagado">✓ PAGADO</span>'
+                        if es_pag
+                        else '<span class="pro-pill-debe">PAGO PENDIENTE</span>'
                     )
 
                     meta_items = [
                         f"TICKET #{ped['folio']}",
                         ped["modalidad"],
                     ]
+                    if ped["monto"] > 0:
+                        meta_items.append(f"${ped['monto']:,.2f}")
                     if ped["nota"]:
                         meta_items.append(ped["nota"])
                     txt_meta = " · ".join(meta_items)
@@ -3320,23 +3419,31 @@ def renderizar_aplicacion():
                     st.markdown(
                         f"""
                         <div class="{clase_card}">
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                                <div style="font-size:15px; font-weight:900; {estilo_cli}">
-                                    <span class="{clase_num}">#{idx_vis + 1}</span>{ped['cliente']}
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <div style="display:flex; align-items:center; gap:10px;">
+                                    <div class="{clase_icon_box}">{icono_entrega_svg}</div>
+                                    <div>
+                                        <div style="font-size:15.5px; font-weight:900; {estilo_cli}">
+                                            <span class="{clase_num}">#{idx_vis + 1}</span>{ped['cliente']}
+                                        </div>
+                                        <div style="font-size:11px; font-weight:700; color:#bae6fd; margin-top:3px;">{txt_meta}</div>
+                                    </div>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                                     <span class="pro-pill-dia">{ped['dia']}</span>
                                     <span class="{clase_paq}">{txt_paq}</span>
+                                    {badge_pago_ruta}
                                 </div>
                             </div>
-                            <div style="font-size:11px; font-weight:700; color:#94a3b8; margin-top:5px;">{txt_meta}</div>
                         </div>
                         """,
                         unsafe_allow_html=True,
                     )
 
-                    # Fila de controles: ▲ Subir | ▼ Bajar | Botón Entregado
-                    c_up, c_down, c_check = st.columns([0.16, 0.16, 0.68])
+                    # Controles rápidos: ▲ Subir | ▼ Bajar | Entregado | Pago Pendiente/Pagado
+                    c_up, c_down, c_check, c_pay = st.columns(
+                        [0.13, 0.13, 0.38, 0.36]
+                    )
                     with c_up:
                         if st.button(
                             "▲",
@@ -3359,24 +3466,39 @@ def renderizar_aplicacion():
                             st.rerun()
                     with c_check:
                         cls_ent = f"ruta-ent-{tid_r}"
-                        bg_e = "#059669" if es_ent else "#1e293b"
+                        bg_e = "#059669" if es_ent else "#0284c7"
                         brd_e = "#34d399" if es_ent else "#38bdf8"
                         st.markdown(
                             f'<style>div.element-container:has(.{cls_ent}) + div.element-container button {{ background-color: {bg_e} !important; background: {bg_e} !important; border: 1.5px solid {brd_e} !important; height: 34px !important; min-height: 34px !important; }}</style>'
                             f'<div class="ruta-btn-anchor {cls_ent}" data-kds-offline-action="toggle_entrega_ruta" data-kds-offline-target="{tid_r}"></div>',
                             unsafe_allow_html=True,
                         )
-                        lbl_ent = (
-                            "✓ ENTREGADO"
-                            if es_ent
-                            else "MARCAR COMO ENTREGADO"
-                        )
+                        lbl_ent = "✓ ENTREGADO" if es_ent else "ENTREGAR"
                         if st.button(
                             lbl_ent,
                             key=f"btn_ruta_ent_{tid_r}",
                             use_container_width=True,
                         ):
                             alternar_entrega_ruta(tid_r)
+                            st.rerun()
+                    with c_pay:
+                        cls_pag = f"ruta-pag-{tid_r}"
+                        bg_p = "#047857" if es_pag else "#92400e"
+                        brd_p = "#34d399" if es_pag else "#fbbf24"
+                        st.markdown(
+                            f'<style>div.element-container:has(.{cls_pag}) + div.element-container button {{ background-color: {bg_p} !important; background: {bg_p} !important; border: 1.5px solid {brd_p} !important; height: 34px !important; min-height: 34px !important; }}</style>'
+                            f'<div class="ruta-btn-anchor {cls_pag}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_r}"></div>',
+                            unsafe_allow_html=True,
+                        )
+                        lbl_pag = (
+                            "✓ PAGADO" if es_pag else "PAGO PENDIENTE"
+                        )
+                        if st.button(
+                            lbl_pag,
+                            key=f"btn_ruta_pag_{tid_r}",
+                            use_container_width=True,
+                        ):
+                            alternar_pago_ruta(tid_r)
                             st.rerun()
 
                     st.markdown(
@@ -3394,19 +3516,19 @@ def renderizar_aplicacion():
                 )
 
         # ------------------------------------------
-        # PESTAÑA 1C: PAGOS PENDIENTES (CRÉDITOS Y COBRANZA APARTE)
+        # SUBPESTAÑA 1C: PAGOS PENDIENTES (CRÉDITOS Y COBRANZA APARTE)
         # ------------------------------------------
-        with tab_pagos_pendientes:
+        elif subtab_activa == "PAGOS":
             st.markdown(
                 """
                 <div class="pro-section-banner">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <div style="width:40px; height:40px; border-radius:12px; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.4); display:flex; align-items:center; justify-content:center; color:#fbbf24;">
+                        <div style="width:40px; height:40px; border-radius:12px; background:rgba(245,158,11,0.18); border:1.5px solid rgba(251,191,36,0.5); display:flex; align-items:center; justify-content:center; color:#fbbf24;">
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
                         </div>
                         <div>
                             <h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px;">PAGOS PENDIENTES Y CRÉDITOS</h3>
-                            <p style="margin: 2px 0 0 0; font-size: 11px; font-weight: 700; color: #94a3b8;">Control separado de clientes con saldo pendiente. Al marcar como pagado baja al historial.</p>
+                            <p style="margin: 2px 0 0 0; font-size: 11px; font-weight: 700; color: #cbd5e1;">Sincronizado en tiempo real con Ruta. Al marcar como pagado baja al historial.</p>
                         </div>
                     </div>
                 </div>
@@ -3482,7 +3604,7 @@ def renderizar_aplicacion():
                             unsafe_allow_html=True,
                         )
 
-                        cls_pag_c = f"ruta-pag-{tid_c}"
+                        cls_pag_c = f"ruta-pag-sub-{tid_c}"
                         st.markdown(
                             f'<style>div.element-container:has(.{cls_pag_c}) + div.element-container button {{ background-color: #1e293b !important; background: #1e293b !important; border: 1.5px solid #f59e0b !important; color: #fbbf24 !important; height: 34px !important; min-height: 34px !important; }}</style>'
                             f'<div class="ruta-btn-anchor {cls_pag_c}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_c}"></div>',
