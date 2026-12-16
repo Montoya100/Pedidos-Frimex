@@ -413,12 +413,16 @@ VISTAS_VALIDAS = {"TABLERO", "TICKETS", "AJUSTES"}
 SUBTABS_TICKETS_VALIDAS = {"GESTION", "RUTA", "PAGOS"}
 
 vista_url = str(st.query_params.get("vista", "")).upper()
+if vista_url == "PEDIDOS":
+    vista_url = "TICKETS"
 if vista_url in VISTAS_VALIDAS:
     st.session_state.vista_local = vista_url
 elif "vista_local" not in st.session_state:
     st.session_state.vista_local = "TABLERO"
 
 subtab_url = str(st.query_params.get("subtab", "")).upper()
+if subtab_url == "PEDIDOS":
+    subtab_url = "GESTION"
 if subtab_url in SUBTABS_TICKETS_VALIDAS:
     st.session_state.subtab_tickets_local = subtab_url
 elif "subtab_tickets_local" not in st.session_state:
@@ -533,7 +537,7 @@ def inyectar_soporte_offline_y_camara():
 
             if (fabDot && fabTxt) {
                 if (isOnline) {
-                    fabDot.style.backgroundColor = '#16a34a';
+                    fabDot.style.backgroundColor = '#15803d';
                     fabTxt.innerText = 'ONLINE';
                     fabTxt.style.color = '#bbf7d0';
                 } else {
@@ -565,9 +569,9 @@ def inyectar_soporte_offline_y_camara():
                             const yaTachado = btn.dataset.offlineToggled === '1';
                             if (!yaTachado) {
                                 btn.dataset.offlineToggled = '1';
-                                btn.style.setProperty('background-color', '#16a34a', 'important');
-                                btn.style.setProperty('background', '#16a34a', 'important');
-                                btn.style.setProperty('opacity', '0.88', 'important');
+                                btn.style.setProperty('background-color', '#15803d', 'important');
+                                btn.style.setProperty('background', '#15803d', 'important');
+                                btn.style.setProperty('opacity', '0.92', 'important');
                                 const pTag = btn.querySelector('p');
                                 if (pTag) {
                                     pTag.style.setProperty('text-decoration', 'line-through', 'important');
@@ -836,8 +840,8 @@ def mostrar_popup_camara_escaner(modo_scan, ticket_id_fijo="", titulo_ctx=""):
             margin: 0 !important;
         }
         div.element-container:has(.btn-modal-ok-verde-anchor) + div.element-container button {
-            background: #16a34a !important;
-            background-color: #16a34a !important;
+            background: #15803d !important;
+            background-color: #15803d !important;
             color: #ffffff !important;
             border: none !important;
             border-radius: 12px !important;
@@ -1456,10 +1460,10 @@ def alternar_estado(producto, cantidad_actual):
 def alternar_fijar_ticket(ticket_id):
     if ticket_id in estado_global["tickets_fijados"]:
         estado_global["tickets_fijados"].discard(ticket_id)
-        st.toast("Ticket desfijado")
+        st.toast("Pedido desfijado")
     else:
         estado_global["tickets_fijados"].add(ticket_id)
-        st.toast("Ticket fijado arriba")
+        st.toast("Pedido fijado arriba")
     disparar_sync()
 
 
@@ -1502,7 +1506,7 @@ def asegurar_ticket_en_ruta(tid_target, rec_target, cli_base=None):
         elif str(cust_api or "").strip():
             nom_actual = str(cust_api).strip().upper()
         else:
-            nom_actual = f"TICKET #{rec_target.get('receipt_number', 'S/N')}"
+            nom_actual = f"PEDIDO #{rec_target.get('receipt_number', 'S/N')}"
         estado_global["titulos_personalizados_tickets"][tid_target] = nom_actual
 
     if not estado_global["dias_entrega_tickets"].get(tid_target):
@@ -1596,7 +1600,7 @@ def procesar_escaneo_paquete(
         nom_actual_t = estado_global["titulos_personalizados_tickets"].get(
             tid_target, ""
         )
-        if not cli_base and nom_actual_t and not nom_actual_t.startswith("TICKET #"):
+        if not cli_base and nom_actual_t and not nom_actual_t.startswith("PEDIDO #"):
             guardar_cliente_en_base(
                 cod,
                 nom_actual_t,
@@ -1604,7 +1608,7 @@ def procesar_escaneo_paquete(
                 modalidad_habitual="PEDIDO EN RUTA",
             )
 
-        cliente_lbl = nom_actual_t or f"TICKET #{rec_target.get('receipt_number', 'S/N')}"
+        cliente_lbl = nom_actual_t or f"PEDIDO #{rec_target.get('receipt_number', 'S/N')}"
         total_paq = int(estado_global["paquetes_tickets"].get(tid_target, 1))
         estado_global["paquetes_cargados_tickets"][tid_target] = total_paq
         promover_ticket_primera_posicion_ruta(tid_target)
@@ -1650,7 +1654,7 @@ def procesar_escaneo_paquete(
             "ticket_id": tid_target,
             "folio": rec_target.get("receipt_number", "S/N"),
             "cliente": estado_global["titulos_personalizados_tickets"].get(
-                tid_target, f"TICKET #{rec_target.get('receipt_number', 'S/N')}"
+                tid_target, f"PEDIDO #{rec_target.get('receipt_number', 'S/N')}"
             ),
             "codigo_cliente": cod,
             "dia": estado_global["dias_entrega_tickets"].get(tid_target, ""),
@@ -2109,7 +2113,7 @@ st.markdown(
 
     .progress-bar-bg { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: #1f2937; }
     .progress-bar-fill {
-        height: 100%; background: #16a34a;
+        height: 100%; background: #15803d;
         box-shadow: none !important; transition: width 0.5s ease-in-out;
         border-radius: 0 2px 2px 0;
     }
@@ -2177,7 +2181,7 @@ st.markdown(
     }
     .card-master-nuevo-azul { background: #0077ed !important; border: none !important; color: #ffffff !important; box-shadow: none !important; }
     
-    .card-master-completado { background: #16a34a !important; border: none !important; color: #ffffff !important; opacity: 0.9; box-shadow: none !important; }
+    .card-master-completado { background: #15803d !important; border: none !important; color: #ffffff !important; opacity: 0.92; box-shadow: none !important; }
     .card-master-completado .card-master-title,
     .card-master-completado .card-master-num {
         text-decoration: line-through !important;
@@ -2216,6 +2220,23 @@ st.markdown(
         text-transform: uppercase;
         border-top: none !important;
         padding-top: 2px;
+    }
+
+    /* BOTÓN DE ESTADO EN TABLERO (COMPLETADO / PENDIENTE) */
+    div.element-container:has(.tablero-estado-btn-anchor) {
+        display: none !important;
+        height: 0 !important;
+        margin: 0 !important;
+    }
+    div.element-container:has(.tablero-estado-btn-anchor) + div.element-container button {
+        border-radius: 10px !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        font-size: 11px !important;
+        font-weight: 900 !important;
+        letter-spacing: 0.4px !important;
+        border: none !important;
+        box-shadow: none !important;
     }
 
     /* BOTONES DE FORMULARIO EN AZUL SÓLIDO */
@@ -2294,7 +2315,7 @@ st.markdown(
         box-shadow: none !important;
     }
 
-    /* CÁPSULA DE SUBTABS EN TICKETS (TABLETA Y WEB) */
+    /* CÁPSULA DE SUBTABS EN PEDIDOS (TABLETA Y WEB) */
     div.element-container:has(.capsula-subtabs-anchor) {
         display: none !important;
         height: 0 !important;
@@ -2453,7 +2474,7 @@ st.markdown(
         margin-right: 6px;
     }
     .pro-stop-num.done {
-        background: #166534;
+        background: #15803d;
         border: none !important;
         color: #86efac;
     }
@@ -2480,7 +2501,7 @@ st.markdown(
         box-shadow: none !important;
     }
     .pro-pill-paq.done {
-        background: #166534;
+        background: #15803d;
         border: none !important;
         color: #bbf7d0;
         box-shadow: none !important;
@@ -2518,7 +2539,7 @@ st.markdown(
         white-space: nowrap;
     }
     .pro-pill-pagado {
-        background: #16a34a;
+        background: #15803d;
         border: none !important;
         color: #ffffff;
         font-size: 10.5px;
@@ -2549,71 +2570,75 @@ st.markdown(
         margin: 0 !important;
     }
 
-    /* TARJETAS DE TICKETS (COLORES SÓLIDOS SIN RESPLANDORES NI BORDES) */
+    /* TARJETA UNIFICADA POR CLIENTE EN PEDIDOS (DIVISOR CLARO ENTRE PEDIDOS) */
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) {
         background: #ffffff !important;
-        border-radius: 24px !important;
+        border-radius: 26px !important;
         border: none !important;
+        border-bottom: 4px solid #1e293b !important;
         box-shadow: none !important;
-        padding: 0 14px 14px 14px !important;
-        margin-bottom: 18px !important;
+        padding: 14px 14px 16px 14px !important;
+        margin-bottom: 24px !important;
         overflow: hidden !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-pinned-anchor) {
-        border: none !important;
-        box-shadow: none !important;
+        border-top: 4px solid #f59e0b !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-focused-anchor) {
-        border: none !important;
-        box-shadow: none !important;
+        border-top: 4px solid #ea580c !important;
     }
 
+    /* ENCABEZADO MÁS CORTO Y COMPACTO ALINEADO AL ANCHO DE LA CÁPSULA */
     .ticket-proto-wrapper {
-        margin: 0 -14px 8px -14px;
+        width: 92% !important;
+        max-width: 720px !important;
+        margin: 0 auto 10px auto !important;
     }
     .ticket-proto-header-blue {
         background: #0077ed !important;
-        border-radius: 22px 22px 14px 14px;
-        padding: 16px 18px 26px 18px;
+        border-radius: 22px 22px 12px 12px !important;
+        padding: 15px 16px 26px 16px;
         color: #ffffff;
         position: relative;
         border: none !important;
     }
     .ticket-proto-header-recoger {
-        background: #16a34a !important;
-        border-radius: 22px 22px 14px 14px;
-        padding: 16px 18px 26px 18px;
+        background: #15803d !important;
+        border-radius: 22px 22px 12px 12px !important;
+        padding: 15px 16px 26px 16px;
         color: #ffffff;
         position: relative;
         border: none !important;
     }
     .ticket-proto-header-completed {
-        background: #16a34a !important;
-        border-radius: 22px 22px 14px 14px;
-        padding: 16px 18px 26px 18px;
+        background: #15803d !important;
+        border-radius: 22px 22px 12px 12px !important;
+        padding: 15px 16px 26px 16px;
         color: #ffffff;
         position: relative;
         border: none !important;
     }
     .ticket-capsula-dias-pill {
-        background: #f8fafc;
+        background: #f1f5f9;
         border-radius: 16px;
-        padding: 6px 10px;
-        margin: -18px 14px 0 14px;
+        padding: 6px 8px;
+        margin: -18px 0 0 0;
+        width: 100%;
+        box-sizing: border-box;
         box-shadow: none !important;
         border: none !important;
         position: relative;
         z-index: 10;
         display: flex;
         align-items: center;
-        justify-content: space-around;
-        gap: 6px;
+        justify-content: space-between;
+        gap: 5px;
         flex-wrap: nowrap;
     }
     .dia-chip-base {
         flex: 1;
         text-align: center;
-        padding: 5px 6px;
+        padding: 5px 4px;
         border-radius: 10px;
         font-size: 11px;
         font-weight: 900;
@@ -2626,7 +2651,7 @@ st.markdown(
     .dia-chip-activo {
         flex: 1;
         text-align: center;
-        padding: 5px 6px;
+        padding: 5px 4px;
         border-radius: 10px;
         font-size: 11px;
         font-weight: 900;
@@ -2797,11 +2822,11 @@ st.markdown(
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background-color: #16a34a;
+        background-color: #15803d;
         display: inline-block;
     }
 
-    /* RANKING TOP 3 EN AJUSTES */
+    /* PRODUCCIÓN DE HOY TOP 3 EN AJUSTES */
     .ranking-card-top {
         background: #121827;
         border-radius: 12px;
@@ -2819,6 +2844,28 @@ st.markdown(
         margin-bottom: 4px;
     }
 
+    /* BOTONES BORRAR Y RESTAURAR EN AZUL SÓLIDO */
+    div.element-container:has(.btn-ajustes-azul-anchor) {
+        display: none !important;
+        height: 0 !important;
+        margin: 0 !important;
+    }
+    div.element-container:has(.btn-ajustes-azul-anchor) + div.element-container button {
+        background-color: #0077ed !important;
+        background: #0077ed !important;
+        color: #ffffff !important;
+        border: none !important;
+        border-radius: 12px !important;
+        height: 42px !important;
+        min-height: 42px !important;
+        font-weight: 900 !important;
+        box-shadow: none !important;
+    }
+    div.element-container:has(.btn-ajustes-azul-anchor) + div.element-container button p {
+        color: #ffffff !important;
+        font-weight: 900 !important;
+    }
+
     @media (max-width: 768px) {
         .ocultar-en-movil { display: none !important; }
         .block-container { padding-left: 2px !important; padding-right: 2px !important; }
@@ -2832,11 +2879,12 @@ st.markdown(
         .card-master-container { min-height: 60px !important; padding: 8px 10px !important; border-radius: 10px !important; }
 
         div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) {
-            padding: 0 10px 12px 10px !important;
-            border-radius: 20px !important;
+            padding: 12px 10px 14px 10px !important;
+            border-radius: 22px !important;
         }
         .ticket-proto-wrapper {
-            margin: 0 -10px 8px -10px;
+            width: 96% !important;
+            margin: 0 auto 8px auto !important;
         }
 
         div[data-testid="stHorizontalBlock"]:has(.espejo-anchor-hidden) > div[data-testid="column"]:first-child button {
@@ -2983,7 +3031,7 @@ def renderizar_ficha_pedido_abierto(ficha, recibos_todos):
         f'<div class="ficha-scan-activa">'
         f'<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">'
         f'<div>'
-        f'<div style="font-size:10px; font-weight:900; color:#fed7aa; letter-spacing:0.6px; text-transform:uppercase;">EN CAMIONETA · TICKET #{ficha.get("folio", "S/N")}</div>'
+        f'<div style="font-size:10px; font-weight:900; color:#fed7aa; letter-spacing:0.6px; text-transform:uppercase;">EN CAMIONETA · PEDIDO #{ficha.get("folio", "S/N")}</div>'
         f'<div style="font-size:18px; font-weight:900; color:#ffffff; margin-top:2px;">{ficha.get("cliente", "")}</div>'
         f'</div>'
         f'<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">'
@@ -3053,7 +3101,7 @@ def mostrar_popup_dueno_pedido_ruta(ficha, recibos_todos):
     saldo_pend = 0.0 if ya_pagado else max(0.0, monto_tot - abonado_act)
 
     nota_html = (
-        f'<div style="margin-top:8px; background:#78350f; border:none; color:#fef08a; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:900;">NOTA: {nota_cli}</div>'
+        f'<div style="margin-top:8px; background:#ffffff; border:none; color:#0f172a; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:900; display:inline-block;">NOTA: {nota_cli}</div>'
         if nota_cli
         else ""
     )
@@ -3125,8 +3173,8 @@ def mostrar_popup_dueno_pedido_ruta(ficha, recibos_todos):
                 margin: 0 !important;
             }
             div.element-container:has(.btn-pop-ent-verde-anchor) + div.element-container button {
-                background-color: #16a34a !important;
-                background: #16a34a !important;
+                background-color: #15803d !important;
+                background: #15803d !important;
                 color: #ffffff !important;
                 border: none !important;
                 box-shadow: none !important;
@@ -3399,7 +3447,7 @@ def renderizar_aplicacion():
                 st.rerun()
         with c_nav2:
             if st.button(
-                "TICKETS",
+                "PEDIDOS",
                 key="nav_main_tickets",
                 use_container_width=True,
                 type="primary"
@@ -3452,7 +3500,7 @@ def renderizar_aplicacion():
         f"""
         <div class="metrics-row">
             <div class="metric-inline">
-                <span>Tickets:</span>
+                <span>Pedidos:</span>
                 <span class="val" style="color: #38bdf8;">{len(recibos)}</span>
             </div>
             <div class="metric-inline">
@@ -3468,7 +3516,7 @@ def renderizar_aplicacion():
         unsafe_allow_html=True,
     )
 
-    # SECCIÓN 1: TICKETS, RUTA Y PAGOS
+    # SECCIÓN 1: PEDIDOS, RUTA Y PAGOS
     if st.session_state.vista_local == "TICKETS":
         st.markdown('<div id="ancla-tickets-top"></div>', unsafe_allow_html=True)
 
@@ -3662,7 +3710,7 @@ def renderizar_aplicacion():
         c_sub1, c_sub2, c_sub3 = st.columns(3)
         with c_sub1:
             if st.button(
-                "TICKETS",
+                "PEDIDOS",
                 key="subtab_btn_gestion",
                 use_container_width=True,
                 type="primary" if subtab_activa == "GESTION" else "secondary",
@@ -3671,7 +3719,7 @@ def renderizar_aplicacion():
                 st.rerun()
         with c_sub2:
             if st.button(
-                "EN RUTA",
+                "RUTA",
                 key="subtab_btn_ruta",
                 use_container_width=True,
                 type="primary" if subtab_activa == "RUTA" else "secondary",
@@ -3693,11 +3741,11 @@ def renderizar_aplicacion():
                 cambiar_subtab_tickets("PAGOS")
                 st.rerun()
 
-        # SUBPESTAÑA 1A: GESTIÓN DE TICKETS
+        # SUBPESTAÑA 1A: GESTIÓN DE PEDIDOS
         if subtab_activa == "GESTION":
             col_gt_hdr, col_gt_scan = st.columns([0.62, 0.38])
             with col_gt_hdr:
-                st.markdown("### TICKETS")
+                st.markdown("### PEDIDOS")
             with col_gt_scan:
                 if st.button(
                     "ESCÁNER",
@@ -3803,7 +3851,7 @@ def renderizar_aplicacion():
                     )
 
                     if st.button(
-                        "VER TICKETS",
+                        "VER PEDIDOS",
                         use_container_width=True,
                         type="primary",
                         key="btn_cerrar_celebracion_melissa",
@@ -3894,7 +3942,7 @@ def renderizar_aplicacion():
                             ].get(ticket_id) or (
                                 cust_r.upper()
                                 if cust_r
-                                else f"TICKET #{rec_num_r}"
+                                else f"PEDIDO #{rec_num_r}"
                             )
                             cod_r = estado_global[
                                 "codigos_clientes_tickets"
@@ -4091,9 +4139,10 @@ def renderizar_aplicacion():
                             )
                         texto_nota_banner = " · ".join(notas_combinadas)
 
+                        # CÁPSULA BLANCA CON TEXTO AZUL MARINO PARA LA NOTA DEL PEDIDO
                         nota_banner_html = ""
                         if texto_nota_banner:
-                            nota_banner_html = f'<div style="margin-top: 7px; display: inline-flex; align-items: center; gap: 6px; background: #78350f; border: none; color: #fef08a; padding: 3px 10px; border-radius: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg><span>{texto_nota_banner}</span></div>'
+                            nota_banner_html = f'<div style="margin-top: 7px; display: inline-flex; align-items: center; gap: 6px; background: #ffffff; border: none; color: #0f172a; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg><span>{texto_nota_banner}</span></div>'
 
                         titulo_custom = estado_global[
                             "titulos_personalizados_tickets"
@@ -4104,7 +4153,7 @@ def renderizar_aplicacion():
                             else (
                                 customer_name.upper()
                                 if customer_name
-                                else f"TICKET {receipt_number}"
+                                else f"PEDIDO #{receipt_number}"
                             )
                         )
                         cli_match_hdr = buscar_cliente_en_base(
@@ -4147,9 +4196,8 @@ def renderizar_aplicacion():
                         es_recoger_casa = tipo_entrega == "PASAR A RECOGER"
                         es_tarjeta_verde = completado or es_recoger_casa
 
-                        # Variantes tonales del color de la tarjeta padre para evitar efecto de "hoyo"
                         bg_variante_tarjeta = (
-                            "#15803d" if es_tarjeta_verde else "#0369a1"
+                            "#14532d" if es_tarjeta_verde else "#0369a1"
                         )
                         txt_variante_tarjeta = (
                             "#dcfce7" if es_tarjeta_verde else "#e0f2fe"
@@ -4295,7 +4343,7 @@ def renderizar_aplicacion():
                             f"</div>"
                         )
 
-                        with st.container(border=False):
+                        with st.container(border=True):
                             st.markdown(
                                 tarjeta_cliente_html, unsafe_allow_html=True
                             )
@@ -4588,7 +4636,7 @@ def renderizar_aplicacion():
                                             st.rerun()
 
                             st.markdown(
-                                '<div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 2px 6px 2px;"><span style="font-size: 10.5px; font-weight: 900; color: #0077ed; letter-spacing: 0.6px; text-transform: uppercase;">ARTÍCULOS DEL PEDIDO</span></div>',
+                                '<div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 2px 6px 2px; padding-top: 6px; border-top: 1px solid #e2e8f0;"><span style="font-size: 10.5px; font-weight: 900; color: #0077ed; letter-spacing: 0.6px; text-transform: uppercase;">ARTÍCULOS DEL PEDIDO</span></div>',
                                 unsafe_allow_html=True,
                             )
 
@@ -4664,7 +4712,7 @@ def renderizar_aplicacion():
                                 ):
                                     mostro_separador_carrusel = True
                                     st.markdown(
-                                        '<div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;"><div style="flex: 1; height: 1px; background: #16a34a;"></div><span style="font-size: 9.5px; font-weight: 900; color: #16a34a; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE TICKET</span><div style="flex: 1; height: 1px; background: #16a34a;"></div></div>',
+                                        '<div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;"><div style="flex: 1; height: 1px; background: #15803d;"></div><span style="font-size: 9.5px; font-weight: 900; color: #15803d; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE PEDIDO</span><div style="flex: 1; height: 1px; background: #15803d;"></div></div>',
                                         unsafe_allow_html=True,
                                     )
 
@@ -4690,8 +4738,8 @@ def renderizar_aplicacion():
                                 btn_text = f"{cant_num}X {nombre_completo}{sufijo_colab}"
 
                                 if esta_listo:
-                                    bg_btn = "#16a34a"
-                                    estilo_tachado_css = "text-decoration: line-through !important; text-decoration-thickness: 2.5px !important; text-decoration-color: rgba(255, 255, 255, 0.9) !important; opacity: 0.9 !important;"
+                                    bg_btn = "#15803d"
+                                    estilo_tachado_css = "text-decoration: line-through !important; text-decoration-thickness: 2.5px !important; text-decoration-color: rgba(255, 255, 255, 0.9) !important; opacity: 0.92 !important;"
                                 elif es_nuevo_azul:
                                     bg_btn = "#0077ed"
                                     estilo_tachado_css = ""
@@ -4778,7 +4826,7 @@ def renderizar_aplicacion():
                         or filtro_mod_vista != "TODAS LAS MODALIDADES"
                     ) and not tickets_completados_lista:
                         st.info(
-                            "No hay tickets que coincidan con el filtro seleccionado."
+                            "No hay pedidos que coincidan con el filtro seleccionado."
                         )
 
                     st.markdown("#### Agregar Nota")
@@ -4817,7 +4865,7 @@ def renderizar_aplicacion():
                     )
 
             else:
-                st.info("Sin tickets en este periodo.")
+                st.info("Sin pedidos en este periodo.")
 
         # SUBPESTAÑA 1B: RUTA Y ESCÁNER
         elif subtab_activa == "RUTA":
@@ -5008,7 +5056,7 @@ def renderizar_aplicacion():
                     ):
                         mostro_div_entregados = True
                         st.markdown(
-                            '<div style="display: flex; align-items: center; gap: 8px; margin: 14px 0 8px 0;"><div style="flex: 1; height: 1px; background: #16a34a;"></div><span style="font-size: 10px; font-weight: 800; color: #22c55e; letter-spacing: 0.6px; text-transform: uppercase;">PARADAS ENTREGADAS</span><div style="flex: 1; height: 1px; background: #16a34a;"></div></div>',
+                            '<div style="display: flex; align-items: center; gap: 8px; margin: 14px 0 8px 0;"><div style="flex: 1; height: 1px; background: #15803d;"></div><span style="font-size: 10px; font-weight: 800; color: #22c55e; letter-spacing: 0.6px; text-transform: uppercase;">PARADAS ENTREGADAS</span><div style="flex: 1; height: 1px; background: #15803d;"></div></div>',
                             unsafe_allow_html=True,
                         )
 
@@ -5085,7 +5133,7 @@ def renderizar_aplicacion():
                         )
 
                     meta_items = [
-                        f"TICKET #{ped['folio']}",
+                        f"PEDIDO #{ped['folio']}",
                         ped["modalidad"],
                         txt_carga_esc,
                     ]
@@ -5168,7 +5216,7 @@ def renderizar_aplicacion():
                             )
                     with c_check:
                         cls_ent = f"ruta-ent-{tid_r}"
-                        bg_e = "#16a34a" if es_ent else "#0077ed"
+                        bg_e = "#15803d" if es_ent else "#0077ed"
                         st.markdown(
                             f'<style>div.element-container:has(.{cls_ent}) + div.element-container button {{ background-color: {bg_e} !important; background: {bg_e} !important; border: none !important; height: 34px !important; min-height: 34px !important; }}</style>'
                             f'<div class="ruta-btn-anchor {cls_ent}" data-kds-offline-action="toggle_entrega_ruta" data-kds-offline-target="{tid_r}"></div>',
@@ -5184,7 +5232,7 @@ def renderizar_aplicacion():
                             st.rerun()
                     with c_pay:
                         cls_pag = f"ruta-pag-{tid_r}"
-                        bg_p = "#16a34a" if es_pag else "#dc2626"
+                        bg_p = "#15803d" if es_pag else "#dc2626"
                         st.markdown(
                             f'<style>div.element-container:has(.{cls_pag}) + div.element-container button {{ background-color: {bg_p} !important; background: {bg_p} !important; border: none !important; color: #ffffff !important; height: 34px !important; min-height: 34px !important; }}</style>'
                             f'<div class="ruta-btn-anchor {cls_pag}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_r}"></div>',
@@ -5358,7 +5406,7 @@ def renderizar_aplicacion():
                                 f'</div>'
                                 f'</div>'
                                 f'<div style="font-size:11px; font-weight:700; color:#94a3b8; margin-top:4px;">'
-                                f'TICKET #{ped_c["folio"]} · {txt_paq_c} · {estado_ent_txt}'
+                                f'PEDIDO #{ped_c["folio"]} · {txt_paq_c} · {estado_ent_txt}'
                                 f'</div>'
                                 f'{detalle_financiero_html}'
                                 f'</div>'
@@ -5425,7 +5473,7 @@ def renderizar_aplicacion():
                             with c_liq_btn:
                                 cls_pag_c = f"ruta-pag-sub-{tid_c}"
                                 st.markdown(
-                                    f'<style>div.element-container:has(.{cls_pag_c}) + div.element-container button {{ background-color: #16a34a !important; background: #16a34a !important; border: none !important; color: #ffffff !important; height: 36px !important; min-height: 36px !important; }}</style>'
+                                    f'<style>div.element-container:has(.{cls_pag_c}) + div.element-container button {{ background-color: #15803d !important; background: #15803d !important; border: none !important; color: #ffffff !important; height: 36px !important; min-height: 36px !important; }}</style>'
                                     f'<div class="ruta-btn-anchor {cls_pag_c}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_c}"></div>',
                                     unsafe_allow_html=True,
                                 )
@@ -5481,7 +5529,7 @@ def renderizar_aplicacion():
                                 f'<span class="pro-pill-dia">{ped_p["dia"]}</span>'
                                 f'</div>'
                                 f'</div>'
-                                f'<div style="font-size:10.5px; font-weight:700; color:#64748b; margin-top:3px;">TICKET #{ped_p["folio"]}</div>'
+                                f'<div style="font-size:10.5px; font-weight:700; color:#64748b; margin-top:3px;">PEDIDO #{ped_p["folio"]}</div>'
                                 f'</div>'
                             )
                             st.markdown(
@@ -5502,8 +5550,8 @@ def renderizar_aplicacion():
     elif st.session_state.vista_local == "AJUSTES":
         st.markdown("### AJUSTES")
 
-        # RANKING DE COLABORADORES SIEMPRE DESPLEGADO COMO SECCIÓN FIJA
-        st.markdown("#### RANKING DE COLABORADORES (TOP 3)")
+        # PRODUCCIÓN DE HOY SIEMPRE DESPLEGADO COMO SECCIÓN FIJA
+        st.markdown("#### PRODUCCIÓN DE HOY")
         ranking_dict = estado_global.get("ranking_colaboradores", {})
         lista_colabs_base = estado_global.get("colaboradores", [])
         todos_nombres_rk = list(
@@ -5535,463 +5583,432 @@ def renderizar_aplicacion():
                         f'<div class="ranking-card-top">'
                         f'<span class="ranking-medal-badge" style="background:{bg_m}; color:{txt_m};">{lbl_m}</span>'
                         f'<div style="font-size:14px; font-weight:900; color:#ffffff; margin-top:2px;">{nom_t}</div>'
-                        f'<div style="font-family:JetBrains Mono, monospace; font-size:20px; font-weight:900; color:#38bdf8; margin-top:2px;">{pts_fmt} PZAS</div>'
+                        f'<div style="font-family:JetBrains Mono, monospace; font-size:20px; font-weight:900; color:#22c55e;">{pts_fmt} PZAS</div>'
                         f'</div>',
                         unsafe_allow_html=True,
                     )
 
-            for idx_all, (nom_a, pts_a) in enumerate(ranking_ordenado, start=1):
-                pts_a_fmt = (
-                    int(pts_a)
-                    if isinstance(pts_a, float) and pts_a.is_integer()
-                    else pts_a
+            max_pts_rk = max(p for _, p in con_puntos)
+            for pos_r, (nom_r, pts_r) in enumerate(ranking_ordenado, start=1):
+                pts_fmt = (
+                    int(pts_r)
+                    if isinstance(pts_r, float) and pts_r.is_integer()
+                    else pts_r
                 )
+                pct_barra = (
+                    int((pts_r / max_pts_rk) * 100) if max_pts_rk > 0 else 0
+                )
+                color_fila = "#ffffff" if pts_r > 0 else "#64748b"
                 st.markdown(
-                    f'<div style="display:flex; justify-content:space-between; align-items:center; background:#121827; padding:6px 12px; border-radius:8px; margin-bottom:4px; font-size:12.5px; font-weight:800;">'
-                    f'<span style="color:#f8fafc;">#{idx_all} · {nom_a}</span>'
-                    f'<span style="font-family:JetBrains Mono, monospace; color:#22c55e; font-weight:900;">{pts_a_fmt} PZAS</span>'
+                    f'<div style="background:#121827; border-radius:10px; padding:8px 12px; margin-bottom:5px;">'
+                    f'<div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; font-weight:900; color:{color_fila};">'
+                    f'<span>#{pos_r} · {nom_r}</span>'
+                    f'<span style="font-family:JetBrains Mono, monospace; color:{"#22c55e" if pts_r > 0 else "#64748b"};">{pts_fmt} PZAS</span>'
+                    f'</div>'
+                    f'<div style="height:5px; background:#1e293b; border-radius:999px; margin-top:5px; overflow:hidden;">'
+                    f'<div style="width:{pct_barra}%; height:100%; background:#0077ed; border-radius:999px;"></div>'
+                    f'</div>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )
 
             if st.button(
-                "REINICIAR RANKING",
+                "REINICIAR CONTADOR DE PRODUCCIÓN",
                 key="btn_reset_ranking_colabs",
                 use_container_width=True,
             ):
                 estado_global["ranking_colaboradores"].clear()
                 disparar_sync()
-                st.toast("Ranking reiniciado")
+                st.toast("Contador reiniciado")
                 st.rerun()
         else:
             st.caption(
-                "Aún no hay piezas completadas asignadas a colaboradores."
+                "Sin piezas completadas todavía. Asigna un colaborador en el Tablero y marca productos como completados."
             )
 
-        st.markdown("---")
+        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
 
-        with st.expander("NUEVO TICKET"):
-            clientes_base_manual = estado_global.get("clientes_base", [])
-            if clientes_base_manual:
-                st.selectbox(
-                    "Cliente guardado:",
-                    options=["MANUAL / NUEVO"]
-                    + [
+        # CATEGORÍA 1: CREAR PEDIDO MANUAL Y AGREGAR PRODUCTO AL TABLERO
+        with st.expander("CREAR PEDIDO MANUAL / AGREGAR AL TABLERO", expanded=False):
+            st.markdown("#### CREAR PEDIDO MANUAL")
+            with st.form("form_crear_ticket_manual", clear_on_submit=True):
+                clientes_base_manual = estado_global.get("clientes_base", [])
+                if clientes_base_manual:
+                    opciones_cli_man = ["MANUAL / NUEVO"] + [
                         f"{c['codigo']} · {c['nombre']}"
                         for c in clientes_base_manual
-                    ],
-                    key="sel_cli_manual_form",
-                    on_change=aplicar_cliente_frecuente_manual_form_callback,
-                )
+                    ]
+                    st.selectbox(
+                        "Cliente registrado:",
+                        options=opciones_cli_man,
+                        key="sel_cli_manual_form",
+                        on_change=aplicar_cliente_frecuente_manual_form_callback,
+                    )
 
-            with st.form("form_nuevo_ticket_manual", clear_on_submit=True):
-                c_tm_cod, c_tm1, c_tm2 = st.columns([0.24, 0.44, 0.32])
-                with c_tm_cod:
-                    codigo_cli_tm = st.text_input(
-                        "Código:",
-                        key="inp_cod_manual_t",
+                col_tm1, col_tm2, col_tm3 = st.columns([0.24, 0.44, 0.32])
+                with col_tm1:
+                    codigo_manual = st.text_input(
+                        "Código:", key="inp_cod_manual_t"
                     )
-                with c_tm1:
-                    cliente_tm = st.text_input(
-                        "Cliente:",
-                        key="inp_cli_manual_t",
+                with col_tm2:
+                    cliente_manual = st.text_input(
+                        "Cliente:", key="inp_cli_manual_t"
                     )
-                with c_tm2:
-                    dias_act_tm = estado_global.get(
+                with col_tm3:
+                    dias_act_manual = estado_global.get(
                         "dias_entrega_activos",
                         ["MIÉRCOLES", "JUEVES", "VIERNES"],
                     )
-                    dia_tm = st.selectbox(
+                    dia_manual = st.selectbox(
                         "Día:",
-                        options=dias_act_tm,
+                        options=["SIN ASIGNAR"] + dias_act_manual,
                         key="sel_dia_manual_t",
                     )
 
-                c_tm_mod, c_tm_paq, c_tm_monto = st.columns([0.40, 0.30, 0.30])
-                with c_tm_mod:
-                    mod_tm = st.selectbox(
+                col_tm4, col_tm5, col_tm6 = st.columns([0.40, 0.30, 0.30])
+                with col_tm4:
+                    modalidad_manual = st.selectbox(
                         "Modalidad:",
                         options=["PEDIDO EN RUTA", "PASAR A RECOGER"],
                         key="sel_mod_manual_t",
                     )
-                with c_tm_paq:
-                    paquetes_tm = st.number_input(
+                with col_tm5:
+                    paquetes_manual = st.number_input(
                         "Paquetes:",
                         min_value=1,
                         max_value=50,
                         value=1,
                         step=1,
-                        key="inp_paq_manual_t",
+                        key="num_paq_manual_t",
                     )
-                with c_tm_monto:
-                    monto_tm = st.number_input(
+                with col_tm6:
+                    monto_manual_nuevo = st.number_input(
                         "Total ($):",
                         min_value=0.0,
                         value=0.0,
                         step=50.0,
                         format="%.2f",
-                        key="inp_monto_manual_t",
+                        key="num_monto_manual_t",
                     )
 
-                productos_tm_txt = st.text_area(
-                    "Productos (1 por línea):",
-                    height=110,
-                    key="inp_prods_manual_t",
+                nota_manual = st.text_input(
+                    "Nota:", key="inp_nota_manual_t"
                 )
-                nota_tm = st.text_input(
-                    "Nota:",
-                    key="inp_nota_manual_t",
-                )
-                btn_crear_ticket_manual = st.form_submit_button(
-                    "CREAR TICKET", use_container_width=True
+                productos_manual_txt = st.text_area(
+                    "Productos (ej. 5 TOTOPO 1KG):",
+                    height=85,
+                    key="txt_prods_manual_t",
                 )
 
-                if btn_crear_ticket_manual:
+                btn_crear_ticket_man = st.form_submit_button(
+                    "CREAR PEDIDO MANUAL", use_container_width=True
+                )
+
+                if btn_crear_ticket_man:
                     items_parseados = parsear_lineas_productos_manuales(
-                        productos_tm_txt
+                        productos_manual_txt
                     )
                     if not items_parseados:
-                        st.error("Escribe al menos un producto.")
-                    else:
-                        cod_tm_limpio = codigo_cli_tm.strip().upper()
-                        cli_tm_limpio = (
-                            cliente_tm.strip().upper() or "PEDIDO MANUAL"
+                        st.warning(
+                            "Agrega al menos un producto válido (ejemplo: 5 TOTOPO 1KG)."
                         )
-                        if cod_tm_limpio:
+                    else:
+                        ahora_man_utc = datetime.now(timezone.utc)
+                        nuevo_id = f"manual_{int(ahora_man_utc.timestamp() * 1000)}"
+                        folio_man = f"M-{len(estado_global['tickets_manuales']) + 1:03d}"
+                        cod_man_clean = codigo_manual.strip().upper()
+                        nom_cli_clean = cliente_manual.strip().upper()
+
+                        if cod_man_clean and nom_cli_clean:
                             dueno_existente = buscar_cliente_en_base(
-                                codigo=cod_tm_limpio
+                                codigo=cod_man_clean
                             )
                             if (
                                 dueno_existente
-                                and dueno_existente["nombre"] != cli_tm_limpio
+                                and dueno_existente["nombre"] != nom_cli_clean
                             ):
                                 st.error(
-                                    f"El código {cod_tm_limpio} ya pertenece exclusivamente a {dueno_existente['nombre']}."
+                                    f"El código {cod_man_clean} pertenece exclusivamente a {dueno_existente['nombre']}."
                                 )
                                 st.stop()
                             guardar_cliente_en_base(
-                                cod_tm_limpio,
-                                cli_tm_limpio,
-                                dia_habitual=dia_tm,
-                                modalidad_habitual=mod_tm,
+                                cod_man_clean,
+                                nom_cli_clean,
+                                dia_habitual=dia_manual
+                                if dia_manual != "SIN ASIGNAR"
+                                else "",
+                                modalidad_habitual=modalidad_manual,
                             )
 
-                        ahora_utc_tm = datetime.now(timezone.utc)
-                        id_tm = f"manual_{int(time.time() * 1000)}"
-                        folio_tm = (
-                            f"M-{len(estado_global['tickets_manuales']) + 1:03d}"
-                        )
                         nuevo_recibo_manual = {
-                            "id": id_tm,
-                            "receipt_number": folio_tm,
-                            "created_at": ahora_utc_tm.isoformat(),
-                            "customer_name": cli_tm_limpio,
-                            "note": nota_tm.strip().upper(),
-                            "total_money": float(monto_tm),
+                            "id": nuevo_id,
+                            "receipt_number": folio_man,
+                            "created_at": ahora_man_utc.strftime(
+                                "%Y-%m-%dT%H:%M:%SZ"
+                            ),
+                            "customer_name": nom_cli_clean,
+                            "note": nota_manual.strip().upper(),
                             "line_items": items_parseados,
+                            "total_money": float(monto_manual_nuevo),
                             "es_manual": True,
                         }
                         estado_global["tickets_manuales"].append(
                             nuevo_recibo_manual
                         )
-                        estado_global["titulos_personalizados_tickets"][
-                            id_tm
-                        ] = cli_tm_limpio
-                        if cod_tm_limpio:
-                            estado_global["codigos_clientes_tickets"][
-                                id_tm
-                            ] = cod_tm_limpio
-                        estado_global["dias_entrega_tickets"][id_tm] = dia_tm
-                        estado_global["tipos_entrega_tickets"][id_tm] = mod_tm
-                        estado_global["paquetes_tickets"][id_tm] = int(
-                            paquetes_tm
+                        estado_global["paquetes_tickets"][nuevo_id] = int(
+                            paquetes_manual
                         )
-                        if float(monto_tm) > 0:
-                            estado_global["montos_manuales_tickets"][id_tm] = (
-                                float(monto_tm)
-                            )
-                        if nota_tm.strip():
-                            estado_global["notas_personalizadas_tickets"][
-                                id_tm
-                            ] = nota_tm.strip().upper()
-                        estado_global["ultimo_ping_sonido_id"] += 1
+                        if cod_man_clean:
+                            estado_global["codigos_clientes_tickets"][
+                                nuevo_id
+                            ] = cod_man_clean
+                        if monto_manual_nuevo > 0:
+                            estado_global["montos_manuales_tickets"][
+                                nuevo_id
+                            ] = float(monto_manual_nuevo)
+                        if nom_cli_clean:
+                            estado_global["titulos_personalizados_tickets"][
+                                nuevo_id
+                            ] = nom_cli_clean
+                        if dia_manual != "SIN ASIGNAR":
+                            estado_global["dias_entrega_tickets"][
+                                nuevo_id
+                            ] = dia_manual
+                        estado_global["tipos_entrega_tickets"][
+                            nuevo_id
+                        ] = modalidad_manual
+                        estado_global["descartar_celebracion"] = False
                         estado_global["descartar_celebracion_tickets"] = False
                         disparar_sync()
-                        st.toast(f"Ticket #{folio_tm} creado")
+                        st.toast(f"Pedido manual #{folio_man} creado")
                         st.rerun()
 
-        with st.expander("PRODUCTOS EXTRA"):
+            st.markdown("---")
+            st.markdown("#### AGREGAR PRODUCTO AL TABLERO")
             with st.form("form_manual", clear_on_submit=True):
-                c1, c2 = st.columns([0.65, 0.35])
-                with c1:
-                    prod_input = st.text_input("Producto:")
-                with c2:
-                    cant_input = st.number_input(
-                        "Cantidad:", min_value=1, value=1
-                    )
-
-                c3, c4 = st.columns([0.5, 0.5])
-                with c3:
-                    es_infinito = st.checkbox("Fijo")
-                with c4:
-                    es_urgente_manual = st.checkbox("Urgente")
+                nombre_manual = st.text_input("Producto:")
+                col_c1, col_c2, col_c3 = st.columns(
+                    [0.45, 0.28, 0.27], vertical_alignment="bottom"
+                )
+                with col_c1:
+                    cant_manual = st.number_input("Cant:", min_value=1, value=1)
+                with col_c2:
+                    es_inf = st.checkbox("Inf.")
+                with col_c3:
+                    es_urg = st.checkbox("Urg.")
 
                 btn_agregar = st.form_submit_button(
-                    "AGREGAR", use_container_width=True
+                    "AGREGAR AL TABLERO", use_container_width=True
                 )
 
-                if btn_agregar and prod_input.strip():
-                    nombre_limpio = prod_input.strip().upper()
-                    actual = estado_global["productos_manuales_global"].get(
-                        nombre_limpio,
-                        {"cantidad": 0, "infinito": False, "urgente": False},
-                    )
-                    if not isinstance(actual, dict):
-                        actual = {
-                            "cantidad": actual,
-                            "infinito": False,
-                            "urgente": False,
-                        }
-
-                    nueva_cant = (
-                        1 if es_infinito else (actual["cantidad"] + cant_input)
-                    )
-                    urg_final = actual.get("urgente", False) or es_urgente_manual
-
-                    estado_global["productos_manuales_global"][
-                        nombre_limpio
-                    ] = {
-                        "cantidad": nueva_cant,
-                        "infinito": es_infinito,
-                        "urgente": urg_final,
+                if btn_agregar and nombre_manual.strip():
+                    prod_mayus = nombre_manual.strip().upper()
+                    estado_global["productos_manuales_global"][prod_mayus] = {
+                        "cantidad": cant_manual,
+                        "infinito": es_inf,
+                        "urgente": es_urg,
                     }
                     estado_global["tiempos_creacion_manual"][
-                        nombre_limpio
+                        prod_mayus
                     ] = time.time()
-                    if urg_final:
-                        estado_global["urgentes_activos"].add(nombre_limpio)
-                    if nombre_limpio in estado_global["completados"]:
-                        estado_global["completados"].remove(nombre_limpio)
-                        estado_global["cantidades_al_completar"].pop(
-                            nombre_limpio, None
-                        )
+                    if es_urg:
+                        estado_global["urgentes_activos"].add(prod_mayus)
+                    if prod_mayus in estado_global["completados"]:
+                        estado_global["completados"].remove(prod_mayus)
                     estado_global["descartar_celebracion"] = False
                     disparar_sync()
-                    st.toast(f"{nombre_limpio} agregado")
+                    st.toast(f"Agregado: {prod_mayus}")
                     st.rerun()
 
-            if estado_global["productos_manuales_global"]:
-                st.markdown("---")
-                for p_man, dat in list(
-                    estado_global["productos_manuales_global"].items()
-                ):
-                    c_txt, c_del = st.columns([0.8, 0.2])
-                    es_inf = isinstance(dat, dict) and dat.get("infinito")
-                    es_urg = isinstance(dat, dict) and dat.get("urgente")
-                    cant = (
-                        dat.get("cantidad", 1)
-                        if isinstance(dat, dict)
-                        else dat
-                    )
-                    tag_inf = " [FIJO]" if es_inf else ""
-                    tag_urg = " [URGENTE]" if es_urg else ""
-                    c_txt.markdown(
-                        f"<div style='color:#ffffff; font-weight:800; padding-top:6px;'>{cant}X {p_man}{tag_inf}{tag_urg}</div>",
-                        unsafe_allow_html=True,
-                    )
-                    if c_del.button("QUITAR", key=f"del_man_{p_man}"):
-                        del estado_global["productos_manuales_global"][p_man]
-                        estado_global["urgentes_activos"].discard(p_man)
-                        estado_global["tiempos_creacion_manual"].pop(
-                            p_man, None
-                        )
-                        estado_global["cantidades_previas_productos"].pop(
-                            p_man, None
-                        )
-                        estado_global["cantidades_al_completar"].pop(
-                            p_man, None
-                        )
-                        disparar_sync()
-                        st.rerun()
-
-        with st.expander("CLIENTES FRECUENTES"):
+        # CATEGORÍA 2: CATÁLOGO PERMANENTE DE CLIENTES
+        with st.expander("CLIENTES FRECUENTES Y CÓDIGOS", expanded=False):
             clientes_guardados_lista = estado_global.get("clientes_base", [])
-            cod_en_edicion = st.session_state.get("cliente_editando_codigo")
-            cli_en_edicion = (
-                buscar_cliente_en_base(codigo=cod_en_edicion)
-                if cod_en_edicion
-                else None
+            st.caption(
+                f"Clientes registrados: {len(clientes_guardados_lista)}"
             )
 
-            if cli_en_edicion:
-                st.markdown(
-                    f"<div style='background:#1e3a8a; border:none; border-radius:10px; padding:8px 12px; margin-bottom:8px; font-size:12px; font-weight:900; color:#bae6fd;'>"
-                    f"EDITANDO CLIENTE: {cli_en_edicion['nombre']} ({cli_en_edicion['codigo']})"
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-                with st.form("form_editar_cliente_frecuente"):
-                    ce1, ce2 = st.columns([0.36, 0.64])
-                    with ce1:
-                        ed_cod = st.text_input(
-                            "Código:",
-                            value=cli_en_edicion["codigo"],
-                        )
-                    with ce2:
-                        ed_nom = st.text_input(
-                            "Nombre:",
-                            value=cli_en_edicion["nombre"],
-                        )
-                    ce3, ce4 = st.columns(2)
-                    with ce3:
-                        opts_dias_ed = ["SIN DEFINIR"] + TODOS_LOS_DIAS_SEMANA
-                        dia_act_ed = cli_en_edicion.get("dia_habitual", "")
-                        idx_d_ed = (
-                            opts_dias_ed.index(dia_act_ed)
-                            if dia_act_ed in opts_dias_ed
-                            else 0
-                        )
-                        ed_dia = st.selectbox(
-                            "Día habitual:",
-                            options=opts_dias_ed,
-                            index=idx_d_ed,
-                        )
-                    with ce4:
-                        opts_mod_ed = ["PEDIDO EN RUTA", "PASAR A RECOGER"]
-                        mod_act_ed = cli_en_edicion.get(
-                            "modalidad_habitual", "PEDIDO EN RUTA"
-                        )
-                        idx_m_ed = (
-                            opts_mod_ed.index(mod_act_ed)
-                            if mod_act_ed in opts_mod_ed
-                            else 0
-                        )
-                        ed_mod = st.selectbox(
-                            "Modalidad:",
-                            options=opts_mod_ed,
-                            index=idx_m_ed,
-                        )
-                    btn_save_ed = st.form_submit_button(
-                        "GUARDAR CAMBIOS", use_container_width=True
+            with st.form("form_agregar_cliente_base", clear_on_submit=True):
+                col_cb1, col_cb2 = st.columns([0.36, 0.64])
+                with col_cb1:
+                    cod_cli_nuevo = st.text_input(
+                        "Código:", key="inp_cod_base_nuevo"
                     )
-                    if btn_save_ed:
-                        ok_ed, msg_ed = guardar_cliente_en_base(
-                            ed_cod,
-                            ed_nom,
-                            dia_habitual=(
-                                "" if ed_dia == "SIN DEFINIR" else ed_dia
-                            ),
-                            modalidad_habitual=ed_mod,
-                            codigo_anterior=cli_en_edicion["codigo"],
-                            permitir_reasignar_codigo=False,
-                        )
-                        if ok_ed:
-                            st.session_state.cliente_editando_codigo = None
-                            st.toast(msg_ed)
-                            st.rerun()
-                        else:
-                            st.error(msg_ed)
-
-                if st.button(
-                    "CANCELAR EDICIÓN",
-                    key="btn_cancelar_ed_cli",
-                    use_container_width=True,
-                ):
-                    st.session_state.cliente_editando_codigo = None
-                    st.rerun()
-            else:
-                with st.form(
-                    "form_agregar_cliente_frecuente", clear_on_submit=True
-                ):
-                    cf1, cf2 = st.columns([0.36, 0.64])
-                    with cf1:
-                        nuevo_cod_frec = st.text_input("Código:")
-                    with cf2:
-                        nuevo_nom_frec = st.text_input("Nombre:")
-                    cf3, cf4 = st.columns(2)
-                    with cf3:
-                        nuevo_dia_frec = st.selectbox(
-                            "Día habitual:",
-                            options=["SIN DEFINIR"] + TODOS_LOS_DIAS_SEMANA,
-                        )
-                    with cf4:
-                        nueva_mod_frec = st.selectbox(
-                            "Modalidad habitual:",
-                            options=["PEDIDO EN RUTA", "PASAR A RECOGER"],
-                        )
-                    btn_guardar_frec = st.form_submit_button(
-                        "GUARDAR CLIENTE", use_container_width=True
+                with col_cb2:
+                    nom_cli_nuevo = st.text_input(
+                        "Cliente:", key="inp_nom_base_nuevo"
                     )
-                    if btn_guardar_frec:
-                        ok_g, msg_g = guardar_cliente_en_base(
-                            nuevo_cod_frec,
-                            nuevo_nom_frec,
-                            dia_habitual=(
-                                ""
-                                if nuevo_dia_frec == "SIN DEFINIR"
-                                else nuevo_dia_frec
-                            ),
-                            modalidad_habitual=nueva_mod_frec,
-                        )
-                        if ok_g:
-                            st.toast(msg_g)
-                            st.rerun()
-                        else:
-                            st.error(msg_g)
+                col_cb3, col_cb4 = st.columns(2)
+                with col_cb3:
+                    dia_cli_nuevo = st.selectbox(
+                        "Día habitual:",
+                        options=["SIN DÍA FIJO"] + TODOS_LOS_DIAS_SEMANA,
+                        key="sel_dia_base_nuevo",
+                    )
+                with col_cb4:
+                    mod_cli_nuevo = st.selectbox(
+                        "Modalidad habitual:",
+                        options=["PEDIDO EN RUTA", "PASAR A RECOGER"],
+                        key="sel_mod_base_nuevo",
+                    )
+                if st.form_submit_button(
+                    "GUARDAR CLIENTE", use_container_width=True
+                ):
+                    ok_g, msg_g = guardar_cliente_en_base(
+                        cod_cli_nuevo,
+                        nom_cli_nuevo,
+                        dia_habitual=""
+                        if dia_cli_nuevo == "SIN DÍA FIJO"
+                        else dia_cli_nuevo,
+                        modalidad_habitual=mod_cli_nuevo,
+                    )
+                    if ok_g:
+                        st.toast(msg_g)
+                        st.rerun()
+                    else:
+                        st.error(msg_g)
 
             if clientes_guardados_lista:
-                st.markdown("---")
-                for c_item in clientes_guardados_lista:
-                    cod_i = c_item["codigo"]
-                    nom_i = c_item["nombre"]
-                    dia_i = c_item.get("dia_habitual", "")
-                    mod_i = c_item.get("modalidad_habitual", "PEDIDO EN RUTA")
-                    meta_i = " · ".join(
-                        [x for x in [dia_i, mod_i] if x]
+                busq_cli_base = st.text_input(
+                    "Buscar cliente o código:",
+                    value="",
+                    key="inp_busq_clientes_base",
+                ).strip().upper()
+
+                clientes_filtrados_cat = [
+                    c
+                    for c in clientes_guardados_lista
+                    if not busq_cli_base
+                    or busq_cli_base in c.get("codigo", "")
+                    or busq_cli_base in c.get("nombre", "")
+                ]
+
+                for c_item in clientes_filtrados_cat:
+                    cod_c = c_item.get("codigo", "")
+                    nom_c = c_item.get("nombre", "")
+                    dia_c = c_item.get("dia_habitual", "")
+                    mod_c = c_item.get("modalidad_habitual", "PEDIDO EN RUTA")
+                    esta_editando_este = (
+                        st.session_state.get("cliente_editando_codigo")
+                        == cod_c
                     )
-                    c_info_col, c_edit_col, c_del_col = st.columns(
-                        [0.64, 0.18, 0.18]
+
+                    col_cl1, col_cl2, col_cl3 = st.columns(
+                        [0.64, 0.18, 0.18], vertical_alignment="center"
                     )
-                    with c_info_col:
+                    with col_cl1:
+                        dia_tag_c = f" · {dia_c}" if dia_c else ""
                         st.markdown(
-                            f'<div style="background:#121827; border:none; border-radius:9px; padding:7px 10px;">'
-                            f'<span style="background:#581c87; color:#f3e8ff; font-family:JetBrains Mono, monospace; font-size:11px; font-weight:900; padding:2px 7px; border-radius:5px; margin-right:6px;">{cod_i}</span>'
-                            f'<span style="color:#ffffff; font-size:12.5px; font-weight:900;">{nom_i}</span>'
-                            f'<div style="color:#94a3b8; font-size:10px; font-weight:700; margin-top:2px;">{meta_i}</div>'
-                            f'</div>',
+                            f"<div style='background:#121827; border:none; border-radius:9px; padding:7px 10px; font-size:12px; font-weight:800; color:#f8fafc;'>"
+                            f"<span style='color:#f3e8ff; background:#581c87; padding:2px 6px; border-radius:5px; font-family:JetBrains Mono, monospace; margin-right:6px;'>{cod_c}</span>"
+                            f"{nom_c}<span style='color:#94a3b8; font-size:10.5px;'>{dia_tag_c} · {mod_c}</span>"
+                            f"</div>",
                             unsafe_allow_html=True,
                         )
-                    with c_edit_col:
+                    with col_cl2:
+                        lbl_ed = "CERRAR" if esta_editando_este else "EDITAR"
                         if st.button(
-                            "EDITAR",
-                            key=f"btn_edit_cli_{cod_i}",
+                            lbl_ed,
+                            key=f"btn_edit_cli_base_{cod_c}",
                             use_container_width=True,
                         ):
-                            st.session_state.cliente_editando_codigo = cod_i
+                            st.session_state.cliente_editando_codigo = (
+                                None if esta_editando_este else cod_c
+                            )
                             st.rerun()
-                    with c_del_col:
+                    with col_cl3:
                         if st.button(
                             "QUITAR",
-                            key=f"btn_del_cli_{cod_i}",
+                            key=f"btn_del_cli_base_{cod_c}",
                             use_container_width=True,
                         ):
-                            eliminar_cliente_de_base(cod_i)
+                            eliminar_cliente_de_base(cod_c)
                             if (
-                                st.session_state.cliente_editando_codigo
-                                == cod_i
+                                st.session_state.get("cliente_editando_codigo")
+                                == cod_c
                             ):
                                 st.session_state.cliente_editando_codigo = None
-                            st.toast(f"Cliente {nom_i} eliminado")
+                            st.toast(f"Cliente {nom_c} eliminado")
                             st.rerun()
 
-        with st.expander("NOTAS DEL TABLERO"):
-            with st.form("form_notas_banner", clear_on_submit=True):
+                    if esta_editando_este:
+                        with st.form(f"form_editar_cliente_base_{cod_c}"):
+                            ec1, ec2 = st.columns([0.36, 0.64])
+                            with ec1:
+                                edit_cod_val = st.text_input(
+                                    "Código:",
+                                    value=cod_c,
+                                    key=f"edit_cod_inp_{cod_c}",
+                                )
+                            with ec2:
+                                edit_nom_val = st.text_input(
+                                    "Nombre:",
+                                    value=nom_c,
+                                    key=f"edit_nom_inp_{cod_c}",
+                                )
+                            ec3, ec4 = st.columns(2)
+                            opciones_dia_ed = [
+                                "SIN DÍA FIJO"
+                            ] + TODOS_LOS_DIAS_SEMANA
+                            idx_d_ed = (
+                                opciones_dia_ed.index(dia_c)
+                                if dia_c in opciones_dia_ed
+                                else 0
+                            )
+                            opciones_mod_ed = [
+                                "PEDIDO EN RUTA",
+                                "PASAR A RECOGER",
+                            ]
+                            idx_m_ed = (
+                                opciones_mod_ed.index(mod_c)
+                                if mod_c in opciones_mod_ed
+                                else 0
+                            )
+                            with ec3:
+                                edit_dia_val = st.selectbox(
+                                    "Día habitual:",
+                                    options=opciones_dia_ed,
+                                    index=idx_d_ed,
+                                    key=f"edit_dia_sel_{cod_c}",
+                                )
+                            with ec4:
+                                edit_mod_val = st.selectbox(
+                                    "Modalidad habitual:",
+                                    options=opciones_mod_ed,
+                                    index=idx_m_ed,
+                                    key=f"edit_mod_sel_{cod_c}",
+                                )
+
+                            if st.form_submit_button(
+                                "GUARDAR CAMBIOS", use_container_width=True
+                            ):
+                                ok_ed, msg_ed = guardar_cliente_en_base(
+                                    edit_cod_val,
+                                    edit_nom_val,
+                                    dia_habitual=""
+                                    if edit_dia_val == "SIN DÍA FIJO"
+                                    else edit_dia_val,
+                                    modalidad_habitual=edit_mod_val,
+                                    codigo_anterior=cod_c,
+                                )
+                                if ok_ed:
+                                    st.session_state.cliente_editando_codigo = (
+                                        None
+                                    )
+                                    st.toast(msg_ed)
+                                    st.rerun()
+                                else:
+                                    st.error(msg_ed)
+
+        # CATEGORÍA 3: NOTAS, CORTE DE PEDIDOS Y SEGURIDAD
+        with st.expander("NOTAS, CORTE Y SEGURIDAD", expanded=False):
+            st.markdown("#### NOTAS EN PANTALLA")
+            with st.form("form_nota_nueva", clear_on_submit=True):
                 nueva_nota = st.text_input("Nota:")
-                btn_add_nota = st.form_submit_button(
-                    "PUBLICAR", use_container_width=True
+                btn_agregar_nota = st.form_submit_button(
+                    "PUBLICAR NOTA", use_container_width=True
                 )
 
-                if btn_add_nota and nueva_nota.strip():
+                if btn_agregar_nota and nueva_nota.strip():
                     estado_global["notas_tablero"].append(
                         nueva_nota.strip().upper()
                     )
@@ -6000,312 +6017,358 @@ def renderizar_aplicacion():
                     st.rerun()
 
             if estado_global["notas_tablero"]:
-                st.markdown("---")
-                for idx_n, nota_item in enumerate(
-                    estado_global["notas_tablero"]
+                for idx_n, n_txt in enumerate(estado_global["notas_tablero"]):
+                    c_nt1, c_nt2 = st.columns([0.82, 0.18])
+                    with c_nt1:
+                        st.markdown(
+                            f"<div style='background:#121827; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:800; color:#f8fafc;'>{idx_n + 1}. {n_txt}</div>",
+                            unsafe_allow_html=True,
+                        )
+                    with c_nt2:
+                        if st.button(
+                            "BORRAR",
+                            key=f"btn_del_nota_{idx_n}",
+                            use_container_width=True,
+                        ):
+                            estado_global["notas_tablero"].pop(idx_n)
+                            disparar_sync()
+                            st.rerun()
+
+            st.markdown("---")
+            st.markdown("#### CONTRASEÑA DE PAGOS")
+            with st.form("form_cambiar_pin_pagos", clear_on_submit=True):
+                pin_actual_verif = st.text_input(
+                    "Contraseña actual:", type="password"
+                )
+                pin_nuevo_1 = st.text_input(
+                    "Nueva contraseña:", type="password"
+                )
+                pin_nuevo_2 = st.text_input(
+                    "Confirmar nueva contraseña:", type="password"
+                )
+                if st.form_submit_button(
+                    "ACTUALIZAR CONTRASEÑA", use_container_width=True
                 ):
-                    c_ntxt, c_ndel = st.columns([0.85, 0.15])
-                    c_ntxt.markdown(
-                        f"<div style='color:#f8fafc; font-weight:800; padding-top:4px; font-size:13px;'>{idx_n + 1}. {nota_item}</div>",
-                        unsafe_allow_html=True,
-                    )
-                    if c_ndel.button("BORRAR", key=f"del_nota_{idx_n}"):
-                        estado_global["notas_tablero"].pop(idx_n)
-                        disparar_sync()
+                    pin_guardado_act = str(
+                        estado_global.get("pin_admin_pagos", "7031")
+                    ).strip()
+                    if str(pin_actual_verif).strip() != pin_guardado_act:
+                        st.error("Contraseña actual incorrecta.")
+                    elif len(str(pin_nuevo_1).strip()) < 4:
+                        st.warning(
+                            "La contraseña debe tener al menos 4 caracteres."
+                        )
+                    elif str(pin_nuevo_1).strip() != str(pin_nuevo_2).strip():
+                        st.error("Las contraseñas nuevas no coinciden.")
+                    else:
+                        nuevo_pin_ok = str(pin_nuevo_1).strip()
+                        estado_global["pin_admin_pagos"] = nuevo_pin_ok
+                        config_guardada["pin_admin_pagos"] = nuevo_pin_ok
+                        guardar_configuracion_sistema(config_guardada)
+                        st.toast("Contraseña actualizada")
                         st.rerun()
 
-        with st.expander("COLABORADORES"):
-            with st.form("form_colaboradores_config"):
-                nuevos_nombres = []
-                for i in range(st.session_state.num_campos_colab):
-                    val_actual = (
-                        estado_global["colaboradores"][i]
-                        if i < len(estado_global["colaboradores"])
-                        else ""
-                    )
-                    nombre_col = st.text_input(
-                        f"Colaborador {i + 1}",
-                        value=val_actual,
-                        key=f"colab_input_{i}",
-                    )
-                    nuevos_nombres.append(nombre_col)
+            st.markdown("---")
+            st.markdown("#### LIMPIEZA DE TABLERO")
+            corte_actual_mx = estado_global["hora_corte_utc"].astimezone(
+                TZ_MEXICO
+            )
+            st.caption(
+                f"Corte vigente: {corte_actual_mx.strftime('%d/%m/%Y %I:%M:%S %p')}"
+            )
 
-                btn_guardar_colabs = st.form_submit_button(
-                    "GUARDAR", use_container_width=True
+            # BOTONES BORRAR Y RESTAURAR EN COLOR AZUL SÓLIDO
+            c_clean1, c_clean2 = st.columns(2)
+            with c_clean1:
+                st.markdown(
+                    '<div class="btn-ajustes-azul-anchor"></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    "BORRAR TODO",
+                    key="btn_borrar_todo_ajustes",
+                    use_container_width=True,
+                ):
+                    borrar_todo()
+                    st.rerun()
+            with c_clean2:
+                st.markdown(
+                    '<div class="btn-ajustes-azul-anchor"></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    "RESTAURAR",
+                    key="btn_restaurar_ajustes",
+                    use_container_width=True,
+                ):
+                    restaurar_estado()
+                    st.rerun()
+
+            col_f1, col_f2 = st.columns(2)
+            with col_f1:
+                fecha_corte_sel = st.date_input(
+                    "Fecha:",
+                    value=corte_actual_mx.date(),
+                    key="input_fecha_corte_manual",
+                )
+            with col_f2:
+                hora_corte_sel = st.time_input(
+                    "Hora:",
+                    value=corte_actual_mx.time().replace(microsecond=0),
+                    key="input_hora_corte_manual",
                 )
 
-                if btn_guardar_colabs:
-                    lista_limpia = [
-                        n.strip().upper() for n in nuevos_nombres if n.strip()
-                    ]
-                    estado_global["colaboradores"] = lista_limpia
-                    config_guardada["colaboradores"] = lista_limpia
+            if st.button(
+                "APLICAR CORTE DE FECHA Y HORA",
+                key="btn_aplicar_corte_manual",
+                use_container_width=True,
+            ):
+                nuevo_dt_mx = datetime.combine(
+                    fecha_corte_sel, hora_corte_sel
+                ).replace(tzinfo=TZ_MEXICO)
+                aplicar_corte_hermetico(
+                    nuevo_dt_mx.astimezone(timezone.utc), limpiar_contenido=True
+                )
+                st.toast(
+                    f"Corte aplicado: {nuevo_dt_mx.strftime('%d/%m %I:%M:%S %p')}"
+                )
+                st.rerun()
+
+        # CATEGORÍA 4: DISEÑO DE PANTALLA, ALERTAS Y EQUIPO
+        with st.expander("PANTALLA, ALERTAS Y EQUIPO", expanded=False):
+            st.markdown("#### DISEÑO DE PANTALLA Y ALERTAS")
+            st.checkbox(
+                "Sonido al recibir nuevo pedido",
+                value=estado_global.get("sonido_nuevo_ticket", True),
+                key="chk_sonido_nuevo_ticket",
+                on_change=toggle_sonido_callback,
+            )
+
+            cols_val = st.slider(
+                "Columnas en Tablero:",
+                1,
+                6,
+                estado_global["num_columnas"],
+            )
+            if cols_val != estado_global["num_columnas"]:
+                estado_global["num_columnas"] = cols_val
+                config_guardada["num_columnas"] = cols_val
+                guardar_configuracion_sistema(config_guardada)
+                disparar_sync(guardar_disco=False)
+                st.rerun()
+
+            st.markdown("#### DÍAS DE ENTREGA")
+            dias_actuales_cfg = estado_global.get(
+                "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
+            )
+            cols_dias_cfg = st.columns(len(TODOS_LOS_DIAS_SEMANA))
+            for idx_d_cfg, d_nom in enumerate(TODOS_LOS_DIAS_SEMANA):
+                with cols_dias_cfg[idx_d_cfg]:
+                    st.checkbox(
+                        d_nom[:3],
+                        value=(d_nom in dias_actuales_cfg),
+                        key=f"chk_dia_activo_{d_nom}",
+                        on_change=toggle_dia_activo_callback,
+                        args=(d_nom,),
+                    )
+
+            st.markdown("#### COLABORADORES")
+            with st.form("form_colaboradores_ajustes"):
+                nuevos_colabs = []
+                for idx in range(st.session_state.num_campos_colab):
+                    val_actual = (
+                        estado_global["colaboradores"][idx]
+                        if idx < len(estado_global["colaboradores"])
+                        else ""
+                    )
+                    inp = st.text_input(
+                        f"Colaborador {idx + 1}:",
+                        value=val_actual,
+                        key=f"inp_colab_{idx}",
+                    )
+                    if inp.strip():
+                        nuevos_colabs.append(inp.strip().upper())
+
+                c_btn1, c_btn2 = st.columns(2)
+                with c_btn1:
+                    btn_mas_colab = st.form_submit_button(
+                        "+ ESPACIO", use_container_width=True
+                    )
+                with c_btn2:
+                    btn_guardar_colab = st.form_submit_button(
+                        "GUARDAR EQUIPO", use_container_width=True
+                    )
+
+                if btn_mas_colab:
+                    st.session_state.num_campos_colab += 1
+                    st.rerun()
+
+                if btn_guardar_colab:
+                    estado_global["colaboradores"] = nuevos_colabs
+                    config_guardada["colaboradores"] = nuevos_colabs
                     guardar_configuracion_sistema(config_guardada)
                     disparar_sync(guardar_disco=False)
                     st.toast("Equipo guardado")
                     st.rerun()
 
-            c_add, c_rem = st.columns(2)
-            with c_add:
-                if st.button("+ AGREGAR CAMPO", use_container_width=True):
-                    st.session_state.num_campos_colab += 1
-                    st.rerun()
-            with c_rem:
-                if st.button("- QUITAR CAMPO", use_container_width=True):
-                    if st.session_state.num_campos_colab > 1:
-                        st.session_state.num_campos_colab -= 1
-                        st.rerun()
-
-        with st.expander("DÍAS DE ENTREGA Y ALERTAS"):
-            st.checkbox(
-                "Sonido de notificación al llegar un nuevo pedido",
-                value=estado_global.get("sonido_nuevo_ticket", True),
-                key="chk_sonido_nuevo_ticket",
-                on_change=toggle_sonido_callback,
-            )
-            st.markdown("---")
-            dias_actuales_cfg = estado_global.get(
-                "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
-            )
-            cols_d_cfg = st.columns(4)
-            for idx_d, dia_sem in enumerate(TODOS_LOS_DIAS_SEMANA):
-                with cols_d_cfg[idx_d % 4]:
-                    st.checkbox(
-                        dia_sem,
-                        value=(dia_sem in dias_actuales_cfg),
-                        key=f"chk_dia_activo_{dia_sem}",
-                        on_change=toggle_dia_activo_callback,
-                        args=(dia_sem,),
-                    )
-
-        with st.expander("CONTRASEÑA DE PAGOS"):
-            with st.form("form_cambiar_pin_pagos", clear_on_submit=True):
-                pin_actual_in = st.text_input(
-                    "Contraseña actual:",
-                    type="password",
-                )
-                pin_nuevo_in = st.text_input(
-                    "Nueva contraseña:",
-                    type="password",
-                )
-                pin_conf_in = st.text_input(
-                    "Confirmar nueva contraseña:",
-                    type="password",
-                )
-                btn_upd_pin = st.form_submit_button(
-                    "ACTUALIZAR CONTRASEÑA", use_container_width=True
-                )
-                if btn_upd_pin:
-                    pin_vigente = str(
-                        estado_global.get("pin_admin_pagos", "7031")
-                    ).strip()
-                    if str(pin_actual_in).strip() != pin_vigente:
-                        st.error("La contraseña actual no coincide.")
-                    elif len(str(pin_nuevo_in).strip()) < 4:
-                        st.error(
-                            "La nueva contraseña debe tener al menos 4 caracteres."
-                        )
-                    elif str(pin_nuevo_in).strip() != str(pin_conf_in).strip():
-                        st.error("La confirmación no coincide.")
-                    else:
-                        nuevo_pin_ok = str(pin_nuevo_in).strip()
-                        estado_global["pin_admin_pagos"] = nuevo_pin_ok
-                        config_guardada["pin_admin_pagos"] = nuevo_pin_ok
-                        guardar_configuracion_sistema(config_guardada)
-                        disparar_sync(guardar_disco=False)
-                        st.toast("Contraseña de Pagos actualizada")
-
-        with st.expander("DISEÑO DE PANTALLA"):
-            num_cols = st.slider(
-                "Columnas:",
-                min_value=1,
-                max_value=6,
-                value=estado_global["num_columnas"],
-                key="slider_cols_ajustes",
-            )
-            if num_cols != estado_global["num_columnas"]:
-                estado_global["num_columnas"] = num_cols
-                config_guardada["num_columnas"] = num_cols
-                guardar_configuracion_sistema(config_guardada)
-                disparar_sync(guardar_disco=False)
-                st.rerun()
-
-        st.markdown("---")
-        c_act1, c_act2 = st.columns(2)
-        with c_act1:
-            if st.button(
-                "BORRAR TODO",
-                use_container_width=True,
-                key="btn_borrar_todo_ajustes",
-            ):
-                borrar_todo()
-                st.rerun()
-        with c_act2:
-            if st.button(
-                "RESTAURAR",
-                use_container_width=True,
-                key="btn_restaurar_ajustes",
-            ):
-                restaurar_estado()
-                st.rerun()
-
     # SECCIÓN 3: TABLERO DE PRODUCCIÓN
     else:
-        if conteo_productos:
-            if (
-                piezas_pendientes == 0
-                and not estado_global["descartar_celebracion"]
+        if (
+            piezas_totales > 0
+            and piezas_pendientes == 0
+            and not estado_global["descartar_celebracion"]
+        ):
+            st.markdown(
+                """
+                <div class="full-screen-celebracion">
+                    <h2 style="color: #facc15; font-weight: 900; font-size: 20px; letter-spacing: 0.6px; text-transform: uppercase; margin: 0 0 6px 0;">¡FELICIDADES EQUIPO MOSTACHO!</h2>
+                    <p style="color: #ffffff; font-weight: 800; font-size: 13.5px; line-height: 1.4; max-width: 520px; margin: 0 0 8px 0;">
+                        El tablero de producción de hoy ha quedado completado al 100%.
+                    </p>
+                    <p style="color: #d1d5db; font-weight: 700; font-size: 11.5px; line-height: 1.4; max-width: 500px; margin: 0;">
+                        Gracias por su esfuerzo, rapidez y compromiso en cada paquete preparado.
+                    </p>
+                </div>
+            """,
+                unsafe_allow_html=True,
+            )
+
+            if st.button(
+                "REGRESAR AL TABLERO", use_container_width=True, type="primary"
             ):
-                st.markdown(
-                    """
-                    <div class="full-screen-celebracion">
-                        <div style="width: 54px; height: 54px; border-radius: 16px; background: #14532d; border: none; display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                        </div>
-                        <h1 style="color: #f8fafc; font-weight: 900; font-size: 22px; letter-spacing: 0.8px; text-transform: uppercase; margin: 0 0 4px 0;">PEDIDOS COMPLETADOS</h1>
-                        <p style="color: #9ca3af; font-weight: 700; font-size: 13px; margin: 0;">Sin productos pendientes.</p>
-                    </div>
-                """,
-                    unsafe_allow_html=True,
-                )
+                estado_global["descartar_celebracion"] = True
+                disparar_sync()
+                st.rerun()
 
-                if st.button(
-                    "CONTINUAR",
-                    use_container_width=True,
-                    type="primary",
-                    key="btn_descartar_cele",
-                ):
-                    estado_global["descartar_celebracion"] = True
-                    disparar_sync()
-                    st.rerun()
-
-            else:
-                pendientes = []
-                completados_lista = []
+        else:
+            if conteo_productos:
+                productos_pendientes = []
+                productos_completados = []
 
                 for prod, cant in conteo_productos.items():
-                    if (
-                        prod in estado_global["completados"]
-                        and prod not in infinitos_activos
-                    ):
-                        completados_lista.append((prod, cant))
+                    if prod in infinitos_activos:
+                        es_completado = prod in estado_global["completados"]
+                        cant_mostrar = "∞"
                     else:
-                        pendientes.append((prod, cant))
+                        if prod in estado_global["completados"]:
+                            cant_marcada = estado_global[
+                                "cantidades_al_completar"
+                            ].get(prod, cant)
+                            if cant > cant_marcada:
+                                es_completado = False
+                                cant_mostrar = cant - cant_marcada
+                            else:
+                                es_completado = True
+                                cant_mostrar = cant
+                        else:
+                            cant_marcada = estado_global[
+                                "cantidades_al_completar"
+                            ].get(prod, 0)
+                            es_completado = False
+                            cant_mostrar = cant - cant_marcada
 
-                def clave_orden_inteligente(item):
-                    prod, cant = item
-                    es_urgente = 0 if prod in urgentes_activos else 1
-                    es_inf = 0 if prod in infinitos_activos else 1
+                    if es_completado:
+                        productos_completados.append((prod, cant, cant_mostrar))
+                    else:
+                        productos_pendientes.append((prod, cant, cant_mostrar))
+
+                productos_pendientes.sort(
+                    key=lambda item: (
+                        0 if item[0] in urgentes_activos else 1,
+                        normalizar_texto_orden(item[0]),
+                    )
+                )
+                productos_completados.sort(
+                    key=lambda item: normalizar_texto_orden(item[0])
+                )
+
+                productos_finales = []
+                for prod, cant_tot, cant_mos in productos_pendientes:
+                    productos_finales.append((prod, cant_tot, cant_mos, False))
+                for prod, cant_tot, cant_mos in productos_completados:
+                    productos_finales.append((prod, cant_tot, cant_mos, True))
+
+                num_cols = max(1, min(6, int(estado_global["num_columnas"])))
+                cols = st.columns(num_cols)
+
+                for index, (
+                    producto,
+                    cant_total,
+                    cant_mostrar,
+                    es_completado,
+                ) in enumerate(productos_finales):
+                    col_actual = cols[index % num_cols]
+                    colab_asignado = estado_global[
+                        "asignaciones_productos"
+                    ].get(producto)
+                    es_urgente = producto in urgentes_activos
+
                     tiempo_creacion = estado_global[
                         "tiempos_creacion_manual"
-                    ].get(prod, 0)
+                    ].get(producto, 0)
                     es_nuevo_azul = (
-                        0 if (ahora_epoch - tiempo_creacion < 30) else 1
-                    )
-                    return (
-                        es_urgente,
-                        es_inf,
-                        es_nuevo_azul,
-                        normalizar_texto_orden(prod),
-                    )
+                        ahora_epoch - tiempo_creacion < 30
+                    ) and not es_completado
 
-                pendientes.sort(key=clave_orden_inteligente)
-                completados_lista.sort(key=clave_orden_inteligente)
-                productos_ordenados = pendientes + completados_lista
-
-                cols = st.columns(estado_global["num_columnas"])
-                for idx, (prod, cant) in enumerate(productos_ordenados):
-                    col_actual = cols[idx % estado_global["num_columnas"]]
+                    if es_completado:
+                        card_class = "card-master-completado"
+                    elif es_urgente:
+                        card_class = "card-master-urgente"
+                    elif es_nuevo_azul:
+                        card_class = "card-master-nuevo-azul anim-azul-nuevo"
+                    elif colab_asignado:
+                        card_class = "card-master-asignado"
+                    else:
+                        card_class = "card-master-pendiente"
 
                     with col_actual:
-                        es_infinito = prod in infinitos_activos
-                        es_urgente = prod in urgentes_activos
-                        esta_completado = (
-                            prod in estado_global["completados"]
-                            and not es_infinito
-                        )
-
-                        if esta_completado:
-                            cant_a_mostrar = 0
-                        else:
-                            if es_infinito:
-                                cant_a_mostrar = "∞"
-                            else:
-                                cant_marcada = estado_global[
-                                    "cantidades_al_completar"
-                                ].get(prod, 0)
-                                cant_a_mostrar = cant - cant_marcada
-
-                        tiempo_creacion = estado_global[
-                            "tiempos_creacion_manual"
-                        ].get(prod, 0)
-                        es_nuevo_azul = (
-                            ahora_epoch - tiempo_creacion < 30
-                        ) and not esta_completado
-
-                        colab_asignado = estado_global[
-                            "asignaciones_productos"
-                        ].get(prod)
-                        clase_extra = (
-                            "anim-azul-nuevo" if es_nuevo_azul else ""
-                        )
-
-                        if esta_completado:
-                            clase_tarjeta = "card-master-completado"
-                        elif es_nuevo_azul:
-                            clase_tarjeta = "card-master-nuevo-azul"
-                        elif es_urgente:
-                            clase_tarjeta = "card-master-urgente"
-                        elif colab_asignado:
-                            clase_tarjeta = "card-master-asignado"
-                        else:
-                            clase_tarjeta = "card-master-pendiente"
-
-                        prefijo_urgente = "🔥 " if es_urgente else ""
-                        subtitulo_colab = (
-                            f'<div class="colab-asignado-txt">{colab_asignado}</div>'
+                        colab_html = (
+                            f"<div class='colab-asignado-txt'>{colab_asignado}</div>"
                             if colab_asignado
+                            else ""
+                        )
+                        urg_badge_html = (
+                            "<span style='background:#facc15; color:#0f172a; font-size:9px; font-weight:900; padding:2px 6px; border-radius:5px; margin-right:6px; letter-spacing:0.4px;'>URGENTE</span>"
+                            if (es_urgente and not es_completado)
                             else ""
                         )
 
                         st.markdown(
                             f"""
-                            <div class="card-master-container {clase_tarjeta} {clase_extra}">
+                            <div class="card-master-container {card_class}">
                                 <div class="card-content-top">
-                                    <div class="card-master-title">{prefijo_urgente}{prod}</div>
-                                    <div class="card-master-num">{cant_a_mostrar}</div>
+                                    <div class="card-master-title">{urg_badge_html}{producto}</div>
+                                    <div class="card-master-num">{cant_mostrar}</div>
                                 </div>
-                                {subtitulo_colab}
+                                {colab_html}
                             </div>
                         """,
                             unsafe_allow_html=True,
                         )
 
-                        c_btn_check, c_btn_urg, c_select_colab = st.columns(
-                            [0.24, 0.24, 0.52]
-                        )
+                        c_btn1, c_btn2 = st.columns([0.48, 0.52])
 
-                        with c_btn_check:
+                        with c_btn1:
+                            cls_est = f"tablero-est-{index}"
+                            bg_est = "#15803d" if es_completado else "#1e293b"
+                            lbl_est = "COMPLETADO" if es_completado else "PENDIENTE"
+                            st.markdown(
+                                f'<style>'
+                                f'div.element-container:has(.{cls_est}) + div.element-container button {{ background-color: {bg_est} !important; background: {bg_est} !important; color: #ffffff !important; border: none !important; }}'
+                                f'div.element-container:has(.{cls_est}) + div.element-container button p {{ color: #ffffff !important; font-size: 11px !important; font-weight: 900 !important; }}'
+                                f'</style>'
+                                f'<div class="tablero-estado-btn-anchor {cls_est}"></div>',
+                                unsafe_allow_html=True,
+                            )
                             if st.button(
-                                "✓",
-                                key=f"btn_check_{prod}",
+                                lbl_est,
+                                key=f"btn_estado_{producto}",
                                 use_container_width=True,
                             ):
-                                alternar_estado(prod, cant)
+                                alternar_estado(producto, cant_mostrar)
                                 st.rerun()
 
-                        with c_btn_urg:
-                            if st.button(
-                                "🔥",
-                                key=f"btn_urg_tablero_{prod}",
-                                use_container_width=True,
-                            ):
-                                alternar_urgente(prod)
-                                st.rerun()
-
-                        with c_select_colab:
+                        with c_btn2:
                             opciones_colab = ["NINGUNO"] + estado_global[
                                 "colaboradores"
                             ]
@@ -6315,46 +6378,31 @@ def renderizar_aplicacion():
                             ):
                                 opciones_colab.append(colab_asignado)
 
-                            idx_actual = (
+                            idx_sel = (
                                 opciones_colab.index(colab_asignado)
                                 if colab_asignado in opciones_colab
                                 else 0
                             )
-
                             st.selectbox(
-                                f"Asignar {prod}",
+                                f"Asignar {producto}",
                                 options=opciones_colab,
-                                index=idx_actual,
-                                key=f"select_asignar_{prod}",
+                                index=idx_sel,
+                                key=f"select_asignar_{producto}",
                                 label_visibility="collapsed",
                                 on_change=asignar_colaborador_callback,
-                                args=(prod,),
+                                args=(producto,),
                             )
+            else:
+                st.info("Sin pedidos en este periodo.")
 
-                        st.markdown(
-                            "<div style='margin-bottom: 6px;'></div>",
-                            unsafe_allow_html=True,
-                        )
-
-        else:
-            st.markdown(
-                f"""
-                <div style="text-align: center; padding: 30px 10px;">
-                    <img src="{LOGO_URL}" style="height: 85px; margin-bottom: 12px;" alt="Logo Mostacho">
-                    <h2 style="color: #6b7280; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; font-size: 15px; margin: 0;">SIN PEDIDOS PENDIENTES</h2>
-                </div>
-            """,
-                unsafe_allow_html=True,
-            )
-
-    # PIE DE PÁGINA FIJO Y CENTRADO
+    # BARRA INFERIOR FIJA CENTRADA DE PIEZAS PROCESADAS
     st.markdown(
         f"""
         <div class="footer-piezas-bar">
-            <span>TOTAL DE PIEZAS PROCESADAS:</span>
-            <span class="num-tag">{piezas_totales}</span>
+            <span>PIEZAS PROCESADAS HOY:</span>
+            <span class="num-tag">{piezas_completadas} / {piezas_totales}</span>
         </div>
-        """,
+    """,
         unsafe_allow_html=True,
     )
 
