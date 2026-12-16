@@ -177,7 +177,7 @@ def guardar_estado_vivo_disco(estado_ref):
 config_guardada = cargar_configuracion_sistema()
 estado_disco_inicial = cargar_estado_vivo_disco()
 
-# 3. ESTILOS CSS
+# 3. ESTILOS CSS (LIMPIO, SIN MÁRGENES NI BORDES DE COLORES)
 st.markdown(
     """
 <style>
@@ -260,9 +260,9 @@ st.markdown(
     }
 
     .candado-badge-inline {
-        background: rgba(245, 158, 11, 0.16);
-        border: 1px solid rgba(251, 191, 36, 0.5);
-        color: #fde68a;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #e2e8f0;
         padding: 1px 7px;
         border-radius: 999px;
         font-family: 'JetBrains Mono', monospace;
@@ -284,7 +284,7 @@ st.markdown(
         background: #121827;
         padding: 8px 14px;
         border-radius: 12px;
-        border: 1px solid rgba(56, 189, 248, 0.25);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         white-space: nowrap;
         display: inline-flex;
         align-items: center;
@@ -300,8 +300,8 @@ st.markdown(
     }
 
     .banner-notas-container {
-        background: linear-gradient(135deg, #161d2f 0%, #111827 100%);
-        border: 1.5px solid rgba(56, 189, 248, 0.35);
+        background: #121827;
+        border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 12px;
         padding: 8px 14px;
         margin-bottom: 6px;
@@ -389,16 +389,6 @@ st.markdown(
     }
 
     /* TARJETAS DE PRODUCTO EN TABLERO */
-    @keyframes pulseBlue {
-        0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.65); }
-        70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
-    }
-
-    .anim-azul-nuevo {
-        animation: pulseBlue 1.8s infinite;
-    }
-
     .card-master-container {
         width: 100%;
         height: 130px;
@@ -411,33 +401,28 @@ st.markdown(
         justify-content: space-between;
         position: relative;
         overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.08);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
     .card-master-pendiente {
         background: linear-gradient(145deg, #b91c1c, #dc2626);
-        border: 1.5px solid rgba(239, 68, 68, 0.7);
     }
 
     .card-master-urgente {
         background: linear-gradient(145deg, #991b1b, #b91c1c);
-        border: 2.5px solid #fbbf24;
-        box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
     }
 
     .card-master-asignado {
         background: linear-gradient(145deg, #c2410c, #ea580c);
-        border: 1.5px solid rgba(251, 146, 60, 0.8);
     }
 
     .card-master-nuevo-azul {
         background: linear-gradient(145deg, #1d4ed8, #2563eb);
-        border: 2px solid #60a5fa;
     }
 
     .card-master-completado {
         background: linear-gradient(145deg, #065f46, #047857);
-        border: 1.5px solid rgba(52, 211, 153, 0.6);
         opacity: 0.88;
     }
 
@@ -495,7 +480,7 @@ st.markdown(
         font-weight: 800 !important;
         font-size: 12px !important;
         padding: 4px 8px !important;
-        border: 1px solid #374151 !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
         height: 36px !important;
         min-height: 36px !important;
         width: 100% !important;
@@ -505,7 +490,7 @@ st.markdown(
 
     .stButton > button:hover {
         background-color: #374151 !important;
-        border-color: #4b5563 !important;
+        border-color: rgba(255, 255, 255, 0.16) !important;
     }
 
     .stButton > button:active {
@@ -514,14 +499,14 @@ st.markdown(
 
     .stButton > button[kind="primary"] {
         background-color: #f97316 !important;
-        border-color: #fb923c !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
         color: #ffffff !important;
     }
 
     div[data-testid="stPopover"] > button {
         background-color: #e2e8f0 !important;
         color: #0f172a !important;
-        border: 1.5px solid #cbd5e1 !important;
+        border: 1px solid #cbd5e1 !important;
         border-radius: 12px !important;
         font-weight: 900 !important;
         font-size: 10.5px !important;
@@ -535,7 +520,12 @@ st.markdown(
         font-weight: 900 !important;
     }
 
-    /* CONTENEDOR DE TICKET */
+    /* CONTENEDORES GENERALES Y DE TICKET */
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 16px !important;
+    }
+
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) {
         background-color: #ffffff !important;
         background: #ffffff !important;
@@ -544,15 +534,12 @@ st.markdown(
         padding: 0px 0px 14px 0px !important;
         margin-bottom: 16px !important;
         overflow: hidden !important;
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45) !important;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4) !important;
     }
 
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-pinned-anchor) {
-        box-shadow: 0 0 0 3px #fbbf24, 0 16px 36px rgba(245, 158, 11, 0.35) !important;
-    }
-
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-pinned-anchor),
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-focused-anchor) {
-        box-shadow: 0 0 0 3.5px #38bdf8, 0 16px 40px rgba(56, 189, 248, 0.45) !important;
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48) !important;
     }
 
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.ticket-card-full-anchor) > div {
@@ -693,8 +680,8 @@ st.markdown(
         letter-spacing: 0.5px;
         padding: 11px 16px;
         border-radius: 999px;
-        border: 2px solid rgba(255, 255, 255, 0.45);
-        box-shadow: 0 8px 24px rgba(0, 119, 237, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
         display: inline-flex;
         align-items: center;
         gap: 8px;
@@ -705,7 +692,7 @@ st.markdown(
 
     .fab-pendientes-floating:hover {
         transform: translateY(-2px) scale(1.02);
-        box-shadow: 0 12px 28px rgba(0, 119, 237, 0.75);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
         color: #ffffff !important;
     }
 
@@ -724,7 +711,7 @@ st.markdown(
         align-items: center;
         gap: 5px;
         background: rgba(15, 23, 42, 0.45);
-        border: 1px solid rgba(255, 255, 255, 0.25);
+        border: 1px solid rgba(255, 255, 255, 0.15);
         padding: 2px 8px;
         border-radius: 999px;
         font-size: 10px;
@@ -738,19 +725,17 @@ st.markdown(
         height: 8px;
         border-radius: 50%;
         background-color: #22c55e;
-        box-shadow: 0 0 8px #22c55e;
         display: inline-block;
     }
 
     .fab-net-dot.offline {
         background-color: #f59e0b;
-        box-shadow: 0 0 8px #f59e0b;
     }
 
-    /* RUTA Y PAGOS */
+    /* RUTA Y PAGOS (SIN MÁRGENES NI BORDES DE COLORES) */
     .pro-section-banner {
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-        border: 1px solid rgba(56, 189, 248, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 16px;
         padding: 14px 18px;
         margin-bottom: 12px;
@@ -787,25 +772,22 @@ st.markdown(
 
     .pro-stop-card {
         background: linear-gradient(135deg, #0c4a6e 0%, #0369a1 100%);
-        border: 1.5px solid #38bdf8;
-        border-left: 5px solid #38bdf8;
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 14px;
         padding: 12px 14px;
         margin-bottom: 4px;
-        box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
     }
 
     .pro-stop-card.focused {
-        background: linear-gradient(135deg, #075985 0%, #0284c7 100%);
-        border: 2.5px solid #7dd3fc;
-        border-left: 6px solid #fde047;
-        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35), 0 8px 24px rgba(2, 132, 199, 0.45);
+        background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
     }
 
     .pro-stop-card.done {
         background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
-        border: 1.5px solid #34d399;
-        border-left: 5px solid #34d399;
+        border: 1px solid rgba(255, 255, 255, 0.08);
         opacity: 0.92;
     }
 
@@ -814,7 +796,7 @@ st.markdown(
         height: 38px;
         border-radius: 11px;
         background: rgba(255, 255, 255, 0.16);
-        border: 1px solid rgba(255, 255, 255, 0.32);
+        border: 1px solid rgba(255, 255, 255, 0.14);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -824,7 +806,7 @@ st.markdown(
 
     .pro-truck-icon-box.done {
         background: rgba(16, 185, 129, 0.22);
-        border-color: rgba(167, 243, 208, 0.45);
+        border-color: rgba(255, 255, 255, 0.14);
     }
 
     .pro-stop-num {
@@ -841,6 +823,11 @@ st.markdown(
         margin-right: 8px;
     }
 
+    .pro-stop-num.focused {
+        background: #ffffff;
+        color: #0f766e;
+    }
+
     .pro-stop-num.done {
         background: #a7f3d0;
         color: #064e3b;
@@ -848,7 +835,7 @@ st.markdown(
 
     .pro-pill-dia {
         background: rgba(15, 23, 42, 0.45);
-        border: 1px solid rgba(255, 255, 255, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.12);
         color: #f8fafc;
         font-size: 10px;
         font-weight: 900;
@@ -858,8 +845,8 @@ st.markdown(
     }
 
     .pro-pill-code {
-        background: rgba(15, 23, 42, 0.6);
-        border: 1px solid rgba(253, 224, 71, 0.55);
+        background: rgba(15, 23, 42, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.14);
         color: #fef08a;
         font-family: 'JetBrains Mono', monospace;
         font-size: 10px;
@@ -870,8 +857,8 @@ st.markdown(
     }
 
     .pro-pill-paq {
-        background: rgba(255, 255, 255, 0.2);
-        border: 1px solid rgba(255, 255, 255, 0.45);
+        background: rgba(255, 255, 255, 0.18);
+        border: 1px solid rgba(255, 255, 255, 0.14);
         color: #ffffff;
         font-size: 10px;
         font-weight: 900;
@@ -880,25 +867,24 @@ st.markdown(
     }
 
     .pro-pill-paq.done {
-        background: rgba(255, 255, 255, 0.22);
-        border-color: rgba(255, 255, 255, 0.5);
+        background: rgba(255, 255, 255, 0.2);
+        border-color: rgba(255, 255, 255, 0.14);
         color: #ffffff;
     }
 
     .pro-pill-debe {
         background: #dc2626;
-        border: 1px solid #fca5a5;
+        border: none;
         color: #ffffff;
         font-size: 10px;
         font-weight: 900;
         padding: 3px 9px;
         border-radius: 6px;
-        box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
     }
 
     .pro-pill-abono {
         background: #d97706;
-        border: 1px solid #fde68a;
+        border: none;
         color: #ffffff;
         font-size: 10px;
         font-weight: 900;
@@ -908,7 +894,7 @@ st.markdown(
 
     .pro-pill-pagado {
         background: #047857;
-        border: 1px solid #6ee7b7;
+        border: none;
         color: #ffffff;
         font-size: 10px;
         font-weight: 900;
@@ -916,24 +902,32 @@ st.markdown(
         border-radius: 6px;
     }
 
+    .pro-pill-scanned {
+        background: #ffffff;
+        color: #0f766e;
+        font-size: 10px;
+        font-weight: 900;
+        padding: 3px 9px;
+        border-radius: 6px;
+        letter-spacing: 0.4px;
+    }
+
     .pro-debt-card {
         background: #131b2e;
-        border: 1px solid rgba(248, 113, 113, 0.35);
-        border-left: 4px solid #ef4444;
+        border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 14px;
         padding: 12px 14px;
         margin-bottom: 6px;
     }
 
     .pro-debt-card.paid {
-        border: 1px solid rgba(52, 211, 153, 0.25);
-        border-left: 4px solid #10b981;
+        border: 1px solid rgba(255, 255, 255, 0.06);
         opacity: 0.78;
     }
 
     .admin-lock-box {
         background: linear-gradient(145deg, #111827 0%, #0f172a 100%);
-        border: 1.5px solid rgba(248, 113, 113, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 18px;
         padding: 24px 20px;
         text-align: center;
@@ -944,11 +938,11 @@ st.markdown(
 
     .order-focus-card {
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-        border: 2px solid #38bdf8;
+        border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 16px;
         padding: 14px 16px;
         margin-bottom: 10px;
-        box-shadow: 0 8px 24px rgba(2, 132, 199, 0.3);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
     }
 
     div.element-container:has(.ruta-btn-anchor) {
@@ -968,7 +962,7 @@ st.markdown(
     /* SELECTBOXES */
     div[data-baseweb="select"] > div {
         background-color: #1f2937 !important;
-        border-color: #374151 !important;
+        border-color: rgba(255, 255, 255, 0.12) !important;
         border-radius: 10px !important;
         color: #f8fafc !important;
         min-height: 36px !important;
@@ -984,7 +978,7 @@ st.markdown(
 
     ul[role="listbox"] {
         background-color: #1f2937 !important;
-        border: 1px solid #374151 !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
     }
 
     li[role="option"] {
@@ -1006,11 +1000,11 @@ st.markdown(
         justify-content: center;
         text-align: center;
         background: radial-gradient(circle at center, #1f2937 0%, #0b0f19 100%);
-        border: 2px solid #22c55e;
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 20px;
         padding: 28px 20px;
         margin: 8px 0 12px 0;
-        box-shadow: 0 10px 30px rgba(34, 197, 94, 0.25);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
 
     .celebracion-tickets-melissa {
@@ -1020,11 +1014,11 @@ st.markdown(
         justify-content: center;
         text-align: center;
         background: radial-gradient(circle at top, #172033 0%, #0b0f19 100%);
-        border: 2px solid #34d399;
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 22px;
         padding: 32px 22px;
         margin: 12px 0 16px 0;
-        box-shadow: 0 12px 32px rgba(52, 211, 153, 0.22);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
 
     .footer-sutil {
@@ -1565,7 +1559,7 @@ def inyectar_soporte_offline_pwa():
                     if (doneItems.has(targetId)) {{
                         btn.style.setProperty('background', '#047857', 'important');
                         btn.style.setProperty('background-color', '#047857', 'important');
-                        btn.style.setProperty('border', '1.5px solid #34d399', 'important');
+                        btn.style.setProperty('border', '1px solid rgba(255,255,255,0.12)', 'important');
                         if (p) {{
                             p.style.setProperty('text-decoration', 'line-through', 'important');
                             p.style.setProperty('text-decoration-thickness', '2.5px', 'important');
@@ -2304,9 +2298,10 @@ def resolver_dueno_por_codigo(codigo_raw, pedidos_configurados, recibos_todos):
                 estado_global["codigos_clientes_tickets"][tid] = cli_base[
                     "codigo"
                 ]
+                cli_obj_dia = cli_base.get("dia_habitual")
                 if (
                     not estado_global["dias_entrega_tickets"].get(tid)
-                    and cli_obj_dia := cli_base.get("dia_habitual")
+                    and cli_obj_dia
                 ):
                     estado_global["dias_entrega_tickets"][tid] = cli_obj_dia
                 ped_match = next(
@@ -2570,11 +2565,11 @@ def renderizar_ficha_pedido_abierto(ficha, recibos):
                 else ""
             )
             items_html_list.append(
-                f"<span style='background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#f8fafc; padding:3px 9px; border-radius:7px; font-size:11.5px; font-weight:800;'>{q_num}X {nom}{v_str}</span>"
+                f"<span style='background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12); color:#f8fafc; padding:3px 9px; border-radius:7px; font-size:11.5px; font-weight:800;'>{q_num}X {nom}{v_str}</span>"
             )
 
     productos_bloque = (
-        f"<div style='display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(56,189,248,0.25);'>{''.join(items_html_list)}</div>"
+        f"<div style='display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1);'>{''.join(items_html_list)}</div>"
         if items_html_list
         else ""
     )
@@ -2616,15 +2611,15 @@ def renderizar_lector_camara_html(
     tid_safe = json.dumps(ticket_id_objetivo)
     st.components.v1.html(
         f"""
-        <div id="kds-cam-box" style="background:#0f172a; border:1.5px solid #38bdf8; border-radius:14px; padding:12px; font-family:Inter, sans-serif; color:#f8fafc;">
+        <div id="kds-cam-box" style="background:#0f172a; border:1px solid rgba(255,255,255,0.12); border-radius:14px; padding:12px; font-family:Inter, sans-serif; color:#f8fafc;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                 <span style="font-size:12px; font-weight:900; color:#38bdf8; letter-spacing:0.5px;">CÁMARA ACTIVA · QR Y CÓDIGO DE BARRAS</span>
                 <span id="kds-cam-status" style="font-size:11px; font-weight:800; color:#fde047;">Iniciando cámara...</span>
             </div>
             <div id="kds-reader" style="width:100%; border-radius:10px; overflow:hidden; background:#020617;"></div>
             <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-                <input id="kds-manual-code" type="text" placeholder="O escribe código del cliente / ticket..." style="flex:1; min-width:170px; background:#1e293b; border:1px solid #475569; color:#ffffff; padding:9px 11px; border-radius:9px; font-size:13px; font-weight:800; text-transform:uppercase;">
-                <button id="kds-manual-send" type="button" style="background:#0284c7; border:1px solid #38bdf8; color:#ffffff; padding:9px 15px; border-radius:9px; font-size:12px; font-weight:900; cursor:pointer;">VALIDAR</button>
+                <input id="kds-manual-code" type="text" placeholder="O escribe código del cliente / ticket..." style="flex:1; min-width:170px; background:#1e293b; border:1px solid rgba(255,255,255,0.14); color:#ffffff; padding:9px 11px; border-radius:9px; font-size:13px; font-weight:800; text-transform:uppercase;">
+                <button id="kds-manual-send" type="button" style="background:#0284c7; border:none; color:#ffffff; padding:9px 15px; border-radius:9px; font-size:12px; font-weight:900; cursor:pointer;">VALIDAR</button>
             </div>
         </div>
         <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -2793,14 +2788,14 @@ def mostrar_popup_dueno_pedido_ruta(ficha, recibos):
         )
 
     nota_html = (
-        f"<div style='margin-top:8px; background:rgba(251,191,36,0.18); border:1px solid rgba(253,224,71,0.55); color:#fef08a; padding:5px 10px; border-radius:8px; font-size:11.5px; font-weight:900;'>NOTA: {nota_p}</div>"
+        f"<div style='margin-top:8px; background:rgba(15,23,42,0.45); color:#fef08a; padding:5px 10px; border-radius:8px; font-size:11.5px; font-weight:900;'>NOTA: {nota_p}</div>"
         if nota_p
         else ""
     )
 
     st.markdown(
-        f'<div style="background:linear-gradient(135deg,#0c4a6e 0%,#0369a1 100%); border:1.5px solid #38bdf8; border-radius:14px; padding:14px 16px; margin-bottom:10px;">'
-        f'<div style="font-size:10.5px; font-weight:900; color:#7dd3fc; letter-spacing:0.6px; text-transform:uppercase;">DUEÑO DEL PEDIDO · TICKET #{ficha.get("folio", "S/N")}</div>'
+        f'<div style="background:linear-gradient(135deg,#0c4a6e 0%,#0369a1 100%); border:1px solid rgba(255,255,255,0.1); border-radius:14px; padding:14px 16px; margin-bottom:10px;">'
+        f'<div style="font-size:10.5px; font-weight:900; color:#bae6fd; letter-spacing:0.6px; text-transform:uppercase;">DUEÑO DEL PEDIDO · TICKET #{ficha.get("folio", "S/N")}</div>'
         f'<div style="font-size:24px; font-weight:900; color:#ffffff; margin:4px 0 8px 0; line-height:1.15;">{ficha.get("cliente", "")}</div>'
         f'<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">'
         f'<span class="pro-pill-code">COD: {ficha.get("codigo", "")}</span>'
@@ -2816,7 +2811,7 @@ def mostrar_popup_dueno_pedido_ruta(ficha, recibos):
 
     if rec_p and rec_p.get("line_items"):
         st.markdown(
-            "<div style='font-size:11px; font-weight:900; color:#38bdf8; letter-spacing:0.5px; margin-bottom:6px;'>ARTÍCULOS DEL PEDIDO:</div>",
+            "<div style='font-size:11px; font-weight:900; color:#94a3b8; letter-spacing:0.5px; margin-bottom:6px;'>ARTÍCULOS DEL PEDIDO:</div>",
             unsafe_allow_html=True,
         )
         for it in rec_p.get("line_items", []):
@@ -2834,7 +2829,7 @@ def mostrar_popup_dueno_pedido_ruta(ficha, recibos):
                 else ""
             )
             st.markdown(
-                f"<div style='background:#121827; border:1px solid rgba(255,255,255,0.12); border-radius:9px; padding:7px 11px; margin-bottom:5px; font-size:13px; font-weight:900; color:#f8fafc;'>"
+                f"<div style='background:#121827; border:1px solid rgba(255,255,255,0.08); border-radius:9px; padding:7px 11px; margin-bottom:5px; font-size:13px; font-weight:900; color:#f8fafc;'>"
                 f"<span style='color:#38bdf8; font-family:JetBrains Mono, monospace;'>{q_num}X</span> {nom}{v_str}"
                 f"</div>",
                 unsafe_allow_html=True,
@@ -3506,7 +3501,7 @@ def renderizar_aplicacion():
                     st.markdown(
                         """
                         <div class="celebracion-tickets-melissa">
-                            <div style="width: 58px; height: 58px; border-radius: 16px; background: rgba(52, 211, 153, 0.16); border: 2px solid #34d399; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; box-shadow: 0 0 18px rgba(52, 211, 153, 0.35);">
+                            <div style="width: 58px; height: 58px; border-radius: 16px; background: rgba(52, 211, 153, 0.16); display: flex; align-items: center; justify-content: center; margin-bottom: 12px;">
                                 <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
@@ -3554,7 +3549,7 @@ def renderizar_aplicacion():
                         )
 
                     st.markdown(
-                        f'<div style="background: #121827; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;"><span style="font-size: 11px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">ENTREGAS:</span><div style="display: flex; gap: 6px; flex-wrap: wrap;">{"".join(badges_conteo_dias)}</div></div>',
+                        f'<div style="background: #121827; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;"><span style="font-size: 11px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">ENTREGAS:</span><div style="display: flex; gap: 6px; flex-wrap: wrap;">{"".join(badges_conteo_dias)}</div></div>',
                         unsafe_allow_html=True,
                     )
 
@@ -3815,7 +3810,7 @@ def renderizar_aplicacion():
 
                         nota_banner_html = ""
                         if texto_nota_banner:
-                            nota_banner_html = f'<div style="margin-top: 7px; display: inline-flex; align-items: center; gap: 6px; background: rgba(251, 191, 36, 0.22); border: 1px solid rgba(253, 224, 71, 0.65); color: #fef08a; padding: 3px 10px; border-radius: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg><span>{texto_nota_banner}</span></div>'
+                            nota_banner_html = f'<div style="margin-top: 7px; display: inline-flex; align-items: center; gap: 6px; background: rgba(15, 23, 42, 0.25); color: #fef08a; padding: 3px 10px; border-radius: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg><span>{texto_nota_banner}</span></div>'
 
                         titulo_custom = estado_global[
                             "titulos_personalizados_tickets"
@@ -3855,12 +3850,12 @@ def renderizar_aplicacion():
                             "dias_entrega_tickets"
                         ].get(ticket_id)
                         badge_codigo_html = (
-                            f'<span style="background: rgba(15, 23, 42, 0.45); color: #fef08a; border: 1px solid rgba(253, 224, 71, 0.55); padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 900; font-family: JetBrains Mono, monospace;">COD: {codigo_cli_hdr}</span>'
+                            f'<span style="background: rgba(15, 23, 42, 0.35); color: #fef08a; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 900; font-family: JetBrains Mono, monospace;">COD: {codigo_cli_hdr}</span>'
                             if codigo_cli_hdr
                             else ""
                         )
                         badge_manual_html = (
-                            '<span style="background: rgba(255,255,255,0.22); color: #ffffff; border: 1px solid rgba(255,255,255,0.45); padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 900;">MANUAL</span>'
+                            '<span style="background: rgba(255,255,255,0.2); color: #ffffff; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 900;">MANUAL</span>'
                             if es_ticket_manual
                             else ""
                         )
@@ -3878,7 +3873,7 @@ def renderizar_aplicacion():
                                 else f"{num_paquetes} PAQUETES"
                             )
                         )
-                        badge_paquetes_html = f'<span style="background: rgba(15, 23, 42, 0.35); color: #ffffff; border: 1px solid rgba(255,255,255,0.4); padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; letter-spacing: 0.4px;">{texto_badge_paq}</span>'
+                        badge_paquetes_html = f'<span style="background: rgba(15, 23, 42, 0.32); color: #ffffff; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; letter-spacing: 0.4px;">{texto_badge_paq}</span>'
 
                         tipo_entrega_raw = estado_global[
                             "tipos_entrega_tickets"
@@ -3889,11 +3884,11 @@ def renderizar_aplicacion():
                         ):
                             tipo_entrega = "PASAR A RECOGER"
                             icono_svg_pedido = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>'
-                            badge_modalidad_html = '<span style="background: rgba(255, 255, 255, 0.18); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.35); padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900;">PASAR A RECOGER</span>'
+                            badge_modalidad_html = '<span style="background: rgba(255, 255, 255, 0.18); color: #ffffff; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900;">PASAR A RECOGER</span>'
                         else:
                             tipo_entrega = "PEDIDO EN RUTA"
                             icono_svg_pedido = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
-                            badge_modalidad_html = '<span style="background: rgba(255, 255, 255, 0.18); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.35); padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900;">PEDIDO EN RUTA</span>'
+                            badge_modalidad_html = '<span style="background: rgba(255, 255, 255, 0.18); color: #ffffff; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900;">PEDIDO EN RUTA</span>'
 
                         try:
                             dt_ticket = datetime.fromisoformat(
@@ -3981,7 +3976,7 @@ def renderizar_aplicacion():
                             f'<div class="{clase_hdr_proto}">'
                             f'<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">'
                             f'<div style="display: flex; align-items: center; gap: 12px;">'
-                            f'<div style="width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">{icono_svg_pedido}</div>'
+                            f'<div style="width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 255, 255, 0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">{icono_svg_pedido}</div>'
                             f"<div>"
                             f'<div style="font-weight: 900; color: #ffffff; font-size: 18px; letter-spacing: 0.4px; line-height: 1.15; text-transform: uppercase;">{titulo_principal}</div>'
                             f'<div style="font-weight: 700; color: rgba(255, 255, 255, 0.88); font-size: 11px; margin-top: 3px;">{sub_detalle} · {hora_ticket}</div>'
@@ -4009,10 +4004,9 @@ def renderizar_aplicacion():
                                 pin_cls = f"pin-btn-{ticket_id}"
                                 bg_pin = "#f59e0b" if es_fijado else "#f1f5f9"
                                 txt_pin = "#ffffff" if es_fijado else "#0f172a"
-                                brd_pin = "#d97706" if es_fijado else "#cbd5e1"
                                 st.markdown(
                                     f"<style>"
-                                    f"div.element-container:has(.{pin_cls}) + div.element-container button {{ background-color: {bg_pin} !important; background: {bg_pin} !important; color: {txt_pin} !important; border: 1.5px solid {brd_pin} !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}"
+                                    f"div.element-container:has(.{pin_cls}) + div.element-container button {{ background-color: {bg_pin} !important; background: {bg_pin} !important; color: {txt_pin} !important; border: none !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}"
                                     f"div.element-container:has(.{pin_cls}) + div.element-container button p {{ color: {txt_pin} !important; font-size: 10.5px !important; }}"
                                     f"</style>"
                                     f'<div class="pin-btn-anchor {pin_cls}" data-kds-offline-action="toggle_pin_ticket" data-kds-offline-target="{ticket_id}"></div>',
@@ -4035,12 +4029,9 @@ def renderizar_aplicacion():
                                 txt_paq = (
                                     "#ffffff" if num_paquetes > 1 else "#0369a1"
                                 )
-                                brd_paq = (
-                                    "#0284c7" if num_paquetes > 1 else "#7dd3fc"
-                                )
                                 st.markdown(
                                     f"<style>"
-                                    f"div.element-container:has(.{paq_cls}) + div.element-container button {{ background-color: {bg_paq} !important; background: {bg_paq} !important; color: {txt_paq} !important; border: 1.5px solid {brd_paq} !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}"
+                                    f"div.element-container:has(.{paq_cls}) + div.element-container button {{ background-color: {bg_paq} !important; background: {bg_paq} !important; color: {txt_paq} !important; border: none !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}"
                                     f"div.element-container:has(.{paq_cls}) + div.element-container button p {{ color: {txt_paq} !important; font-size: 10.5px !important; }}"
                                     f"</style>"
                                     f'<div class="paq-btn-anchor {paq_cls}" data-kds-offline-action="cycle_paquetes_ticket" data-kds-offline-target="{ticket_id}"></div>',
@@ -4063,7 +4054,7 @@ def renderizar_aplicacion():
                                 scan_cls = f"scan-btn-{ticket_id}"
                                 st.markdown(
                                     f"<style>"
-                                    f"div.element-container:has(.{scan_cls}) + div.element-container button {{ background-color: #0284c7 !important; background: #0284c7 !important; color: #ffffff !important; border: 1.5px solid #38bdf8 !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}"
+                                    f"div.element-container:has(.{scan_cls}) + div.element-container button {{ background-color: #0284c7 !important; background: #0284c7 !important; color: #ffffff !important; border: none !important; height: 38px !important; min-height: 38px !important; border-radius: 12px !important; }}"
                                     f"div.element-container:has(.{scan_cls}) + div.element-container button p {{ color: #ffffff !important; font-size: 10.5px !important; }}"
                                     f"</style>"
                                     f'<div class="scan-btn-anchor {scan_cls}"></div>',
@@ -4370,7 +4361,7 @@ def renderizar_aplicacion():
                                 ):
                                     mostro_separador_carrusel = True
                                     st.markdown(
-                                        '<div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(5, 150, 105, 0.35);"></div><span style="font-size: 9.5px; font-weight: 900; color: #059669; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE TICKET</span><div style="flex: 1; height: 1px; background: rgba(5, 150, 105, 0.35);"></div></div>',
+                                        '<div style="display: flex; align-items: center; gap: 8px; margin: 6px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(5, 150, 105, 0.25);"></div><span style="font-size: 9.5px; font-weight: 900; color: #059669; letter-spacing: 0.6px; text-transform: uppercase;">LISTOS EN ESTE TICKET</span><div style="flex: 1; height: 1px; background: rgba(5, 150, 105, 0.25);"></div></div>',
                                         unsafe_allow_html=True,
                                     )
 
@@ -4397,36 +4388,22 @@ def renderizar_aplicacion():
 
                                 if esta_listo:
                                     bg_btn = "#047857"
-                                    border_btn = "1.5px solid #34d399"
                                     estilo_tachado_css = "text-decoration: line-through !important; text-decoration-thickness: 2.5px !important; text-decoration-color: rgba(255, 255, 255, 0.9) !important; opacity: 0.85 !important;"
                                 elif es_nuevo_azul:
                                     bg_btn = "#0077ed"
-                                    border_btn = "2px solid #60a5fa"
                                     estilo_tachado_css = ""
                                 elif es_urgente_prod:
                                     bg_btn = "#b91c1c"
-                                    border_btn = "2px solid #fbbf24"
                                     estilo_tachado_css = ""
                                 elif colab_asignado_tablero:
                                     bg_btn = "#ea580c"
-                                    border_btn = (
-                                        "1.5px solid rgba(251, 146, 60, 0.9)"
-                                    )
                                     estilo_tachado_css = ""
                                 else:
                                     bg_btn = "#dc2626"
-                                    border_btn = (
-                                        "1.5px solid rgba(239, 68, 68, 0.7)"
-                                    )
                                     estilo_tachado_css = ""
 
                                 bg_urg_btn = (
                                     "#b45309" if es_urgente_prod else "#1e293b"
-                                )
-                                border_urg_btn = (
-                                    "2px solid #fbbf24"
-                                    if es_urgente_prod
-                                    else "1.5px solid #334155"
                                 )
 
                                 col_t1, col_t2 = st.columns(
@@ -4438,7 +4415,7 @@ def renderizar_aplicacion():
                                         f"espejo-btn-{ticket_id}-{idx_item}"
                                     )
                                     st.markdown(
-                                        f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: {border_btn} !important; color: #ffffff !important; min-height: 64px !important; height: 100% !important; padding: 13px 15px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 16.5px !important; line-height: 1.28 !important; {estilo_tachado_css} }}</style><div class="espejo-anchor-hidden {anchor_cls}" data-kds-offline-action="toggle_ticket_item" data-kds-offline-target="{item_key_uid}"></div>',
+                                        f'<style>div.element-container:has(.{anchor_cls}) + div.element-container button {{ background-color: {bg_btn} !important; background: {bg_btn} !important; border: none !important; color: #ffffff !important; min-height: 64px !important; height: 100% !important; padding: 13px 15px !important; }} div.element-container:has(.{anchor_cls}) + div.element-container button p {{ font-size: 16.5px !important; line-height: 1.28 !important; {estilo_tachado_css} }}</style><div class="espejo-anchor-hidden {anchor_cls}" data-kds-offline-action="toggle_ticket_item" data-kds-offline-target="{item_key_uid}"></div>',
                                         unsafe_allow_html=True,
                                     )
 
@@ -4466,7 +4443,7 @@ def renderizar_aplicacion():
                                         f"espejo-urg-{ticket_id}-{idx_item}"
                                     )
                                     st.markdown(
-                                        f'<style>div.element-container:has(.{anchor_urg_cls}) + div.element-container button {{ background-color: {bg_urg_btn} !important; background: {bg_urg_btn} !important; border: {border_urg_btn} !important; color: #ffffff !important; min-height: 64px !important; height: 100% !important; padding: 13px 8px !important; }} div.element-container:has(.{anchor_urg_cls}) + div.element-container button p {{ font-size: 13px !important; }}</style><div class="espejo-anchor-hidden {anchor_urg_cls}"></div>',
+                                        f'<style>div.element-container:has(.{anchor_urg_cls}) + div.element-container button {{ background-color: {bg_urg_btn} !important; background: {bg_urg_btn} !important; border: none !important; color: #ffffff !important; min-height: 64px !important; height: 100% !important; padding: 13px 8px !important; }} div.element-container:has(.{anchor_urg_cls}) + div.element-container button p {{ font-size: 13px !important; }}</style><div class="espejo-anchor-hidden {anchor_urg_cls}"></div>',
                                         unsafe_allow_html=True,
                                     )
 
@@ -4552,7 +4529,7 @@ def renderizar_aplicacion():
                 f'<div>'
                 f'<div style="display:flex; align-items:center; gap:8px;">'
                 f'<h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc; letter-spacing: 0.5px;">RUTA DE ENTREGA</h3>'
-                f'<span style="background: rgba(56,189,248,0.2); border: 1px solid rgba(56,189,248,0.45); color:#7dd3fc; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">{fecha_hoy_rep}</span>'
+                f'<span style="background: rgba(255,255,255,0.08); color:#bae6fd; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">{fecha_hoy_rep}</span>'
                 f'</div>'
                 f'</div>'
                 f'</div>'
@@ -4563,8 +4540,8 @@ def renderizar_aplicacion():
             col_sc_info, col_sc_cam = st.columns([0.60, 0.40])
             with col_sc_info:
                 st.markdown(
-                    "<div style='background:#111827; border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:8px 12px; font-size:12px; font-weight:800; color:#bae6fd;'>"
-                    "Escanea el codigo para entregar pedido."
+                    "<div style='background:#121827; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:8px 12px; font-size:12px; font-weight:800; color:#cbd5e1;'>"
+                    "Escanea un código para subir al dueño a #1 y destacarlo."
                     "</div>",
                     unsafe_allow_html=True,
                 )
@@ -4736,7 +4713,7 @@ def renderizar_aplicacion():
                     ):
                         mostro_div_entregados = True
                         st.markdown(
-                            '<div style="display: flex; align-items: center; gap: 8px; margin: 14px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(16, 185, 129, 0.35);"></div><span style="font-size: 10px; font-weight: 800; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">PARADAS ENTREGADAS</span><div style="flex: 1; height: 1px; background: rgba(16, 185, 129, 0.35);"></div></div>',
+                            '<div style="display: flex; align-items: center; gap: 8px; margin: 14px 0 8px 0;"><div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12);"></div><span style="font-size: 10px; font-weight: 800; color: #34d399; letter-spacing: 0.6px; text-transform: uppercase;">PARADAS ENTREGADAS</span><div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12);"></div></div>',
                             unsafe_allow_html=True,
                         )
 
@@ -4755,7 +4732,11 @@ def renderizar_aplicacion():
                         else "pro-truck-icon-box"
                     )
                     clase_num = (
-                        "pro-stop-num done" if es_ent else "pro-stop-num"
+                        "pro-stop-num focused"
+                        if es_foco_stop
+                        else (
+                            "pro-stop-num done" if es_ent else "pro-stop-num"
+                        )
                     )
                     clase_paq = (
                         "pro-pill-paq done" if es_ent else "pro-pill-paq"
@@ -4782,7 +4763,7 @@ def renderizar_aplicacion():
                         else ""
                     )
                     badge_esc_ahora = (
-                        '<span style="background:#10b981; border:1px solid #a7f3d0; color:#ffffff; font-size:10px; font-weight:900; padding:3px 9px; border-radius:6px; letter-spacing:0.4px; box-shadow:0 2px 8px rgba(16,185,129,0.45);">✓ DUEÑO ESCANEADO</span>'
+                        '<span class="pro-pill-scanned">ESCANEADO · LISTO PARA ENTREGAR</span>'
                         if es_foco_stop
                         else ""
                     )
@@ -4833,7 +4814,7 @@ def renderizar_aplicacion():
                         f'<div style="font-size:15.5px; font-weight:900; {estilo_cli}">'
                         f'<span class="{clase_num}">#{idx_vis + 1}</span>{ped["cliente"]}'
                         f'</div>'
-                        f'<div style="font-size:11px; font-weight:700; color:#bae6fd; margin-top:3px;">{txt_meta}</div>'
+                        f'<div style="font-size:11px; font-weight:700; color:#e0f2fe; margin-top:3px;">{txt_meta}</div>'
                         f'</div>'
                         f'</div>'
                         f'<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">'
@@ -4892,9 +4873,8 @@ def renderizar_aplicacion():
                     with c_check:
                         cls_ent = f"ruta-ent-{tid_r}"
                         bg_e = "#059669" if es_ent else "#0284c7"
-                        brd_e = "#34d399" if es_ent else "#38bdf8"
                         st.markdown(
-                            f'<style>div.element-container:has(.{cls_ent}) + div.element-container button {{ background-color: {bg_e} !important; background: {bg_e} !important; border: 1.5px solid {brd_e} !important; height: 34px !important; min-height: 34px !important; }}</style>'
+                            f'<style>div.element-container:has(.{cls_ent}) + div.element-container button {{ background-color: {bg_e} !important; background: {bg_e} !important; border: none !important; height: 34px !important; min-height: 34px !important; }}</style>'
                             f'<div class="ruta-btn-anchor {cls_ent}" data-kds-offline-action="toggle_entrega_ruta" data-kds-offline-target="{tid_r}"></div>',
                             unsafe_allow_html=True,
                         )
@@ -4909,13 +4889,8 @@ def renderizar_aplicacion():
                     with c_pay:
                         cls_pag = f"ruta-pag-{tid_r}"
                         bg_p = "#047857" if es_pag else "#dc2626"
-                        brd_p = (
-                            "1.5px solid #34d399"
-                            if es_pag
-                            else "none"
-                        )
                         st.markdown(
-                            f'<style>div.element-container:has(.{cls_pag}) + div.element-container button {{ background-color: {bg_p} !important; background: {bg_p} !important; border: {brd_p} !important; color: #ffffff !important; height: 34px !important; min-height: 34px !important; }}</style>'
+                            f'<style>div.element-container:has(.{cls_pag}) + div.element-container button {{ background-color: {bg_p} !important; background: {bg_p} !important; border: none !important; color: #ffffff !important; height: 34px !important; min-height: 34px !important; }}</style>'
                             f'<div class="ruta-btn-anchor {cls_pag}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_r}"></div>',
                             unsafe_allow_html=True,
                         )
@@ -4947,7 +4922,7 @@ def renderizar_aplicacion():
             if not st.session_state.get("pagos_admin_desbloqueado", False):
                 st.markdown(
                     '<div class="admin-lock-box">'
-                    '<div style="width:48px; height:48px; border-radius:14px; background:rgba(220,38,38,0.2); border:1.5px solid rgba(248,113,113,0.55); display:flex; align-items:center; justify-content:center; color:#fca5a5; margin:0 auto 12px auto;">'
+                    '<div style="width:48px; height:48px; border-radius:14px; background:rgba(220,38,38,0.2); display:flex; align-items:center; justify-content:center; color:#fca5a5; margin:0 auto 12px auto;">'
                     '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>'
                     '</div>'
                     '<h3 style="margin:0 0 6px 0; font-size:17px; font-weight:900; color:#f8fafc; letter-spacing:0.5px;">ACCESO RESTRINGIDO</h3>'
@@ -4984,7 +4959,7 @@ def renderizar_aplicacion():
                     st.markdown(
                         '<div class="pro-section-banner" style="margin-bottom:8px;">'
                         '<div style="display: flex; align-items: center; gap: 12px;">'
-                        '<div style="width:40px; height:40px; border-radius:12px; background:rgba(220,38,38,0.22); border:1.5px solid rgba(248,113,113,0.5); display:flex; align-items:center; justify-content:center; color:#fca5a5;">'
+                        '<div style="width:40px; height:40px; border-radius:12px; background:rgba(220,38,38,0.22); display:flex; align-items:center; justify-content:center; color:#fca5a5;">'
                         '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>'
                         '</div>'
                         '<div>'
@@ -5059,7 +5034,7 @@ def renderizar_aplicacion():
                             restante_c = ped_c["saldo_restante"]
 
                             badge_hist_html = (
-                                f'<span style="background:rgba(245,158,11,0.22); border:1px solid rgba(251,191,36,0.55); color:#fde68a; font-size:10px; font-weight:900; padding:3px 8px; border-radius:6px;">{ped_c.get("fecha_registro", "")}</span>'
+                                f'<span style="background:rgba(255,255,255,0.08); color:#fde68a; font-size:10px; font-weight:900; padding:3px 8px; border-radius:6px;">{ped_c.get("fecha_registro", "")}</span>'
                                 if ped_c.get("es_historico") and ped_c.get("fecha_registro")
                                 else ""
                             )
@@ -5130,7 +5105,7 @@ def renderizar_aplicacion():
                             with c_ab3:
                                 cls_cob = f"cobrar-btn-{tid_c}"
                                 st.markdown(
-                                    f'<style>div.element-container:has(.{cls_cob}) + div.element-container button {{ background-color: #059669 !important; background: #059669 !important; border: 1.5px solid #34d399 !important; color: #ffffff !important; height: 34px !important; min-height: 34px !important; }}</style>'
+                                    f'<style>div.element-container:has(.{cls_cob}) + div.element-container button {{ background-color: #059669 !important; background: #059669 !important; border: none !important; color: #ffffff !important; height: 34px !important; min-height: 34px !important; }}</style>'
                                     f'<div class="ruta-btn-anchor {cls_cob}" data-kds-offline-action="toggle_pago_ruta" data-kds-offline-target="{tid_c}"></div>',
                                     unsafe_allow_html=True,
                                 )
@@ -5391,7 +5366,7 @@ def renderizar_aplicacion():
                     )
                     with cc1:
                         st.markdown(
-                            f"<div style='background:#121827; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:6px 10px;'>"
+                            f"<div style='background:#121827; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:6px 10px;'>"
                             f"<span style='color:#fde047; font-family:JetBrains Mono, monospace; font-weight:900; font-size:11.5px;'>[{cod_c}]</span> "
                             f"<span style='color:#ffffff; font-weight:900; font-size:12.5px;'>{nom_c}</span>"
                             f"<div style='color:#94a3b8; font-size:10px; font-weight:700;'>{sub_c}</div>"
@@ -5696,103 +5671,124 @@ def renderizar_aplicacion():
 
                         estado_global["descartar_celebracion"] = False
                         estado_global["descartar_celebracion_tickets"] = False
+                        estado_global["ultimo_ping_sonido_id"] += 1
                         disparar_sync()
-                        st.toast("Ticket manual agregado")
+                        st.toast("Ticket manual creado")
                         st.rerun()
                     else:
-                        st.warning("Escribe al menos un producto.")
+                        st.warning(
+                            "Escribe al menos un producto para crear el ticket."
+                        )
 
         with st.container(border=True):
-            st.markdown("#### Producto Rápido en Tablero")
-            with st.form("form_manual", clear_on_submit=True):
+            st.markdown("#### Agregar Producto Rápido al Tablero")
+            with st.form("form_agregar_manual", clear_on_submit=True):
                 col_m1, col_m2, col_m3, col_m4 = st.columns(
-                    [0.50, 0.22, 0.14, 0.14], vertical_alignment="bottom"
+                    [0.44, 0.18, 0.18, 0.20]
                 )
                 with col_m1:
-                    nuevo_prod = st.text_input(
-                        "Producto",
-                        placeholder="Ej. BOTANA MIXTA 500G",
-                        label_visibility="collapsed",
-                    )
+                    nuevo_prod_nombre = st.text_input("Producto:")
                 with col_m2:
-                    nueva_cant = st.number_input(
-                        "Cantidad",
-                        min_value=1,
-                        value=1,
-                        step=1,
-                        label_visibility="collapsed",
+                    nuevo_prod_cant = st.number_input(
+                        "Cantidad:", min_value=1, value=1, step=1
                     )
                 with col_m3:
-                    es_infinito = st.checkbox("∞ Infinito")
+                    st.markdown(
+                        "<div style='height: 28px;'></div>",
+                        unsafe_allow_html=True,
+                    )
+                    es_infinito_check = st.checkbox("Infinito (∞)")
                 with col_m4:
-                    es_urgente = st.checkbox("🔥 Urgente")
+                    st.markdown(
+                        "<div style='height: 28px;'></div>",
+                        unsafe_allow_html=True,
+                    )
+                    es_urgente_check = st.checkbox("Urgente")
 
-                enviado = st.form_submit_button(
-                    "AGREGAR PRODUCTO",
-                    use_container_width=True,
+                btn_submit_manual = st.form_submit_button(
+                    "AGREGAR PRODUCTO", use_container_width=True
                 )
 
-                if enviado and nuevo_prod.strip():
-                    prod_limpio = nuevo_prod.strip().upper()
-                    estado_global["productos_manuales_global"][
-                        prod_limpio
-                    ] = {
-                        "cantidad": nueva_cant,
-                        "infinito": es_infinito,
-                        "urgente": es_urgente,
-                    }
+                if btn_submit_manual and nuevo_prod_nombre.strip():
+                    nombre_limpio = nuevo_prod_nombre.strip().upper()
                     estado_global["tiempos_creacion_manual"][
-                        prod_limpio
+                        nombre_limpio
                     ] = time.time()
-                    if es_urgente:
-                        estado_global["urgentes_activos"].add(prod_limpio)
+
+                    if nombre_limpio in estado_global["completados"]:
+                        estado_global["completados"].remove(nombre_limpio)
+                        estado_global["cantidades_al_completar"].pop(
+                            nombre_limpio, None
+                        )
+
+                    if es_infinito_check:
+                        estado_global["productos_manuales_global"][
+                            nombre_limpio
+                        ] = {
+                            "cantidad": 1,
+                            "infinito": True,
+                            "urgente": es_urgente_check,
+                        }
+                    else:
+                        actual = estado_global[
+                            "productos_manuales_global"
+                        ].get(nombre_limpio, 0)
+                        if isinstance(actual, dict):
+                            cant_previa = (
+                                0
+                                if actual.get("infinito")
+                                else actual.get("cantidad", 0)
+                            )
+                            urg_previa = actual.get("urgente", False)
+                        else:
+                            cant_previa = actual
+                            urg_previa = False
+
+                        estado_global["productos_manuales_global"][
+                            nombre_limpio
+                        ] = {
+                            "cantidad": cant_previa + int(nuevo_prod_cant),
+                            "infinito": False,
+                            "urgente": (es_urgente_check or urg_previa),
+                        }
+
+                    if es_urgente_check:
+                        estado_global["urgentes_activos"].add(nombre_limpio)
+
                     estado_global["descartar_celebracion"] = False
                     disparar_sync()
-                    st.toast(f"Agregado: {prod_limpio}")
+                    st.toast("Agregado")
                     st.rerun()
 
         with st.container(border=True):
-            st.markdown("#### Notas Rotativas del Tablero")
-            with st.form("form_agregar_nota", clear_on_submit=True):
-                col_n1, col_n2 = st.columns(
-                    [0.75, 0.25], vertical_alignment="bottom"
-                )
-                with col_n1:
-                    nueva_nota = st.text_input(
-                        "Nueva Nota:",
-                        placeholder="Ej. PRIORIZAR PEDIDOS DE RUTA SUR",
-                        label_visibility="collapsed",
-                    )
-                with col_n2:
-                    btn_add_nota = st.form_submit_button(
+            st.markdown("#### Notas Activas")
+            with st.form("form_agregar_nota_ajustes", clear_on_submit=True):
+                nueva_nota_aj = st.text_input("Nueva nota:")
+                if (
+                    st.form_submit_button(
                         "PUBLICAR NOTA", use_container_width=True
                     )
-
-                if btn_add_nota and nueva_nota.strip():
+                    and nueva_nota_aj.strip()
+                ):
                     estado_global["notas_tablero"].append(
-                        nueva_nota.strip().upper()
+                        nueva_nota_aj.strip().upper()
                     )
                     disparar_sync()
                     st.toast("Nota publicada")
                     st.rerun()
 
             if estado_global["notas_tablero"]:
-                st.markdown("**Notas Activas (rotan cada 10s):**")
-                for idx_n, nota_txt in enumerate(
-                    estado_global["notas_tablero"]
-                ):
-                    cn1, cn2 = st.columns(
-                        [0.85, 0.15], vertical_alignment="center"
-                    )
-                    with cn1:
+                for idx_n, txt_n in enumerate(estado_global["notas_tablero"]):
+                    c_nt1, c_nt2 = st.columns([0.82, 0.18])
+                    with c_nt1:
                         st.markdown(
-                            f"<div style='background:#1f2937; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:700;'>{idx_n + 1}. {nota_txt}</div>",
+                            f"<div style='background: #121827; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 6px 12px; font-weight: 800; color: #f8fafc; font-size: 13px;'>{idx_n + 1}. {txt_n}</div>",
                             unsafe_allow_html=True,
                         )
-                    with cn2:
+                    with c_nt2:
                         if st.button(
-                            "ELIMINAR",
-                            key=f"del_nota_{idx_n}",
+                            "BORRAR",
+                            key=f"del_nota_aj_{idx_n}",
                             use_container_width=True,
                         ):
                             estado_global["notas_tablero"].pop(idx_n)
@@ -5800,89 +5796,91 @@ def renderizar_aplicacion():
                             st.rerun()
 
         with st.container(border=True):
-            st.markdown("#### Colaboradores y Columnas")
-            col_c1, col_c2 = st.columns(2)
-            with col_c1:
-                if st.button("＋ ESPACIO", use_container_width=True):
-                    st.session_state.num_campos_colab += 1
-                    st.rerun()
-            with col_c2:
-                if st.button(
-                    "－ ESPACIO",
-                    use_container_width=True,
-                    disabled=(st.session_state.num_campos_colab <= 1),
-                ):
-                    st.session_state.num_campos_colab -= 1
-                    st.rerun()
-
-            with st.form("form_colaboradores"):
-                nuevos_nombres = []
-                cols_inputs = st.columns(2)
-                for i in range(st.session_state.num_campos_colab):
-                    val_actual = (
-                        estado_global["colaboradores"][i]
-                        if i < len(estado_global["colaboradores"])
-                        else ""
-                    )
-                    with cols_inputs[i % 2]:
-                        nombre_in = st.text_input(
-                            f"Colaborador {i + 1}",
-                            value=val_actual,
-                            placeholder="Nombre...",
-                            key=f"input_colab_{i}",
-                        )
-                        nuevos_nombres.append(nombre_in)
-
-                if st.form_submit_button(
-                    "GUARDAR NOMBRES", use_container_width=True
-                ):
-                    lista_limpia = [
-                        n.strip().upper()
-                        for n in nuevos_nombres
-                        if n and n.strip()
-                    ]
-                    if lista_limpia:
-                        estado_global["colaboradores"] = lista_limpia
-                        config_guardada["colaboradores"] = lista_limpia
-                        guardar_configuracion_sistema(config_guardada)
-                        disparar_sync(guardar_disco=False)
-                        st.toast("Colaboradores actualizados")
-                        st.rerun()
-
-            st.markdown("---")
-            nuevas_cols = st.slider(
-                "Columnas por fila en tablero:",
-                min_value=2,
-                max_value=8,
-                value=estado_global["num_columnas"],
+            st.markdown("#### Colaboradores y Diseño")
+            num_cols_nuevo = st.selectbox(
+                "Tarjetas por fila:",
+                options=[2, 3, 4, 5, 6],
+                index=[2, 3, 4, 5, 6].index(estado_global["num_columnas"]),
             )
-            if nuevas_cols != estado_global["num_columnas"]:
-                estado_global["num_columnas"] = nuevas_cols
-                config_guardada["num_columnas"] = nuevas_cols
+            if num_cols_nuevo != estado_global["num_columnas"]:
+                estado_global["num_columnas"] = num_cols_nuevo
+                config_guardada["num_columnas"] = num_cols_nuevo
                 guardar_configuracion_sistema(config_guardada)
                 disparar_sync(guardar_disco=False)
                 st.rerun()
 
-    # SECCIÓN 3: TABLERO PRINCIPAL DE PRODUCCIÓN
+            st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+            with st.form("form_colaboradores"):
+                nuevos_nombres = []
+                for idx in range(st.session_state.num_campos_colab):
+                    valor_default = (
+                        estado_global["colaboradores"][idx]
+                        if idx < len(estado_global["colaboradores"])
+                        else ""
+                    )
+                    nombre_input = st.text_input(
+                        f"Colaborador {idx + 1}:",
+                        value=valor_default,
+                        key=f"input_colab_lista_{idx}",
+                    )
+                    if nombre_input.strip():
+                        nuevos_nombres.append(nombre_input.strip().upper())
+
+                col_btn_c1, col_btn_c2 = st.columns(2)
+                with col_btn_c1:
+                    btn_mas_campos = st.form_submit_button(
+                        "+ CAMPO", use_container_width=True
+                    )
+                with col_btn_c2:
+                    btn_guardar_colabs = st.form_submit_button(
+                        "GUARDAR LISTA",
+                        type="primary",
+                        use_container_width=True,
+                    )
+
+                if btn_mas_campos:
+                    st.session_state.num_campos_colab += 2
+                    st.rerun()
+
+                if btn_guardar_colabs:
+                    lista_unica = []
+                    for n in nuevos_nombres:
+                        if n not in lista_unica:
+                            lista_unica.append(n)
+                    estado_global["colaboradores"] = lista_unica
+                    config_guardada["colaboradores"] = lista_unica
+                    guardar_configuracion_sistema(config_guardada)
+                    disparar_sync(guardar_disco=False)
+                    st.toast("Colaboradores guardados")
+                    st.rerun()
+
+    # SECCIÓN 3: TABLERO DE PRODUCCIÓN (VISTA PRINCIPAL)
     else:
-        if conteo_productos:
-            if piezas_pendientes > 0 and estado_global["descartar_celebracion"]:
-                estado_global["descartar_celebracion"] = False
-
-            if piezas_pendientes == 0 and not estado_global["descartar_celebracion"]:
-                st.markdown(
-                    """
-                    <div class="full-screen-celebracion">
-                        <div style="font-size: 64px; margin-bottom: 8px;">🏆🎉</div>
-                        <h1 style="color: #22c55e; font-weight: 900; font-size: 32px; letter-spacing: 1px; text-transform: uppercase; margin: 0 0 6px 0;">¡PRODUCCIÓN TERMINADA!</h1>
-                        <p style="color: #e5e7eb; font-weight: 700; font-size: 16px; max-width: 600px; margin: 0;">Excelente trabajo equipo Mostacho. Todos los pedidos han sido completados.</p>
+        if (
+            piezas_totales > 0
+            and piezas_pendientes == 0
+            and not estado_global["descartar_celebracion"]
+        ):
+            st.markdown(
+                """
+                <div class="full-screen-celebracion">
+                    <div style="width: 56px; height: 56px; border-radius: 16px; background: rgba(16, 185, 129, 0.16); display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
                     </div>
-                """,
-                    unsafe_allow_html=True,
-                )
+                    <h2 style="color: #34d399; font-weight: 900; font-size: 20px; letter-spacing: 0.8px; text-transform: uppercase; margin: 0 0 6px 0;">¡PRODUCCIÓN COMPLETADA!</h2>
+                    <p style="color: #d1d5db; font-weight: 700; font-size: 13.5px; max-width: 480px; margin: 0;">Todos los pedidos actuales han sido preparados.</p>
+                </div>
+            """,
+                unsafe_allow_html=True,
+            )
 
+            col_c1, col_c2, col_c3 = st.columns([1, 1.5, 1])
+            with col_c2:
                 if st.button(
-                    "VER PRODUCTOS DEL TABLERO",
+                    "VOLVER AL TABLERO",
                     use_container_width=True,
                     type="primary",
                 ):
@@ -5890,154 +5888,135 @@ def renderizar_aplicacion():
                     disparar_sync()
                     st.rerun()
 
-            else:
-                productos_pendientes = []
-                productos_completados = []
+        if conteo_productos:
+            if piezas_pendientes > 0 and estado_global["descartar_celebracion"]:
+                estado_global["descartar_celebracion"] = False
 
-                for prod, cant_total in conteo_productos.items():
-                    if prod in infinitos_activos:
-                        es_completado = prod in estado_global["completados"]
-                        cant_mostrar = "∞"
-                    else:
-                        if prod in estado_global["completados"]:
-                            cant_marcada = estado_global[
-                                "cantidades_al_completar"
-                            ].get(prod, cant_total)
-                            cant_pendiente = max(0, cant_total - cant_marcada)
-                            es_completado = cant_pendiente == 0
-                            cant_mostrar = (
-                                cant_total
-                                if es_completado
-                                else cant_pendiente
-                            )
-                        else:
-                            cant_marcada = estado_global[
-                                "cantidades_al_completar"
-                            ].get(prod, 0)
-                            cant_pendiente = cant_total - cant_marcada
-                            es_completado = False
-                            cant_mostrar = cant_pendiente
+            pendientes_lista = []
+            completados_lista = []
 
-                    if es_completado:
-                        productos_completados.append((prod, cant_mostrar))
-                    else:
-                        productos_pendientes.append((prod, cant_mostrar))
+            for prod, cant in conteo_productos.items():
+                if prod in estado_global["completados"]:
+                    completados_lista.append((prod, cant))
+                else:
+                    pendientes_lista.append((prod, cant))
 
-                productos_pendientes.sort(
-                    key=lambda x: (
-                        0 if x[0] in urgentes_activos else 1,
-                        normalizar_texto_orden(x[0]),
-                    )
+            pendientes_lista.sort(
+                key=lambda x: (
+                    0 if x[0] in urgentes_activos else 1,
+                    normalizar_texto_orden(x[0]),
                 )
-                productos_completados.sort(
-                    key=lambda x: normalizar_texto_orden(x[0])
-                )
-
-                lista_ordenada = productos_pendientes + productos_completados
-                num_cols = estado_global["num_columnas"]
-
-                for i in range(0, len(lista_ordenada), num_cols):
-                    cols = st.columns(num_cols)
-                    for j in range(num_cols):
-                        if i + j < len(lista_ordenada):
-                            prod, cant_mostrar = lista_ordenada[i + j]
-                            esta_listo = (
-                                prod,
-                                cant_mostrar,
-                            ) in productos_completados
-                            es_urgente_card = (
-                                prod in urgentes_activos
-                            ) and not esta_listo
-                            colab_asignado = estado_global[
-                                "asignaciones_productos"
-                            ].get(prod)
-                            tiempo_creacion = estado_global[
-                                "tiempos_creacion_manual"
-                            ].get(prod, 0)
-                            es_nuevo_azul = (
-                                ahora_epoch - tiempo_creacion < 30
-                            ) and not esta_listo
-
-                            if esta_listo:
-                                card_class = "card-master-completado"
-                            elif es_nuevo_azul:
-                                card_class = (
-                                    "card-master-nuevo-azul anim-azul-nuevo"
-                                )
-                            elif es_urgente_card:
-                                card_class = "card-master-urgente"
-                            elif colab_asignado:
-                                card_class = "card-master-asignado"
-                            else:
-                                card_class = "card-master-pendiente"
-
-                            texto_colab_html = (
-                                f'<div class="colab-asignado-txt">👤 {colab_asignado}</div>'
-                                if colab_asignado
-                                else '<div class="colab-asignado-txt">&nbsp;</div>'
-                            )
-                            prefijo_urgente = "🔥 " if es_urgente_card else ""
-
-                            with cols[j]:
-                                st.markdown(
-                                    f"""
-                                    <div class="card-master-container {card_class}">
-                                        <div class="card-content-top">
-                                            <div class="card-master-title" title="{prod}">{prefijo_urgente}{prod}</div>
-                                            <div class="card-master-num">{cant_mostrar}</div>
-                                        </div>
-                                        {texto_colab_html}
-                                    </div>
-                                """,
-                                    unsafe_allow_html=True,
-                                )
-
-                                c_btn1, c_btn2 = st.columns([0.52, 0.48])
-                                with c_btn1:
-                                    btn_label = (
-                                        "REABRIR" if esta_listo else "LISTO"
-                                    )
-                                    if st.button(
-                                        btn_label,
-                                        key=f"btn_{prod}",
-                                        use_container_width=True,
-                                    ):
-                                        alternar_estado(
-                                            prod, conteo_productos[prod]
-                                        )
-                                        st.rerun()
-                                with c_btn2:
-                                    opciones_colab = ["NINGUNO"] + estado_global[
-                                        "colaboradores"
-                                    ]
-                                    idx_actual = (
-                                        opciones_colab.index(colab_asignado)
-                                        if colab_asignado in opciones_colab
-                                        else 0
-                                    )
-                                    st.selectbox(
-                                        f"Asignar {prod}",
-                                        options=opciones_colab,
-                                        index=idx_actual,
-                                        key=f"select_asignar_{prod}",
-                                        label_visibility="collapsed",
-                                        on_change=asignar_colaborador_callback,
-                                        args=(prod,),
-                                    )
-        else:
-            st.info(
-                "No hay pedidos activos en este turno. Los nuevos tickets aparecerán automáticamente."
             )
+            completados_lista.sort(key=lambda x: normalizar_texto_orden(x[0]))
 
-    # PIE DE PÁGINA
-    st.markdown(
-        """
-        <div class="footer-sutil">
-            MOSTACHO BOTANAS · <span>EN LÍNEA</span>
-        </div>
-    """,
-        unsafe_allow_html=True,
-    )
+            lista_ordenada = pendientes_lista + completados_lista
+            NUM_COLS = estado_global["num_columnas"]
+            opciones_colab = ["NINGUNO"] + estado_global["colaboradores"]
+
+            for i in range(0, len(lista_ordenada), NUM_COLS):
+                cols = st.columns(NUM_COLS)
+                for j in range(NUM_COLS):
+                    if i + j < len(lista_ordenada):
+                        prod, cant = lista_ordenada[i + j]
+                        esta_completado = prod in estado_global["completados"]
+                        es_infinito = prod in infinitos_activos
+                        es_urgente = prod in urgentes_activos
+                        colab_asignado = estado_global[
+                            "asignaciones_productos"
+                        ].get(prod)
+                        tiempo_creacion = estado_global[
+                            "tiempos_creacion_manual"
+                        ].get(prod, 0)
+                        es_nuevo_azul = (
+                            ahora_epoch - tiempo_creacion < 30
+                        ) and not esta_completado
+
+                        if esta_completado:
+                            clase_tarjeta = "card-master-completado"
+                            texto_boton = "DESHACER"
+                        elif es_nuevo_azul:
+                            clase_tarjeta = "card-master-nuevo-azul"
+                            texto_boton = "COMPLETADO"
+                        elif es_urgente:
+                            clase_tarjeta = "card-master-urgente"
+                            texto_boton = "COMPLETADO"
+                        elif colab_asignado:
+                            clase_tarjeta = "card-master-asignado"
+                            texto_boton = "COMPLETADO"
+                        else:
+                            clase_tarjeta = "card-master-pendiente"
+                            texto_boton = "COMPLETADO"
+
+                        cant_mostrar = "∞" if es_infinito else cant
+
+                        if esta_completado:
+                            texto_estado_footer = '<div class="colab-asignado-txt" style="color: #a7f3d0;">✓ LISTO</div>'
+                        elif colab_asignado:
+                            texto_estado_footer = f'<div class="colab-asignado-txt">{colab_asignado}</div>'
+                        elif es_urgente:
+                            texto_estado_footer = '<div class="colab-asignado-txt" style="color: #fde047;">URGENTE</div>'
+                        else:
+                            texto_estado_footer = (
+                                '<div style="height: 16px;"></div>'
+                            )
+
+                        with cols[j]:
+                            st.markdown(
+                                f"""
+                                <div class="card-master-container {clase_tarjeta}">
+                                    <div class="card-content-top">
+                                        <div class="card-master-title">{prod}</div>
+                                        <div class="card-master-num">{cant_mostrar}</div>
+                                    </div>
+                                    {texto_estado_footer}
+                                </div>
+                            """,
+                                unsafe_allow_html=True,
+                            )
+
+                            c_btn1, c_btn2 = st.columns([0.45, 0.55])
+                            with c_btn1:
+                                index_actual = (
+                                    opciones_colab.index(colab_asignado)
+                                    if colab_asignado in opciones_colab
+                                    else 0
+                                )
+                                st.selectbox(
+                                    f"Asignar {prod}",
+                                    options=opciones_colab,
+                                    index=index_actual,
+                                    key=f"select_asignar_{prod}",
+                                    label_visibility="collapsed",
+                                    on_change=asignar_colaborador_callback,
+                                    args=(prod,),
+                                )
+                            with c_btn2:
+                                if st.button(
+                                    texto_boton,
+                                    key=f"btn_{prod}",
+                                    use_container_width=True,
+                                ):
+                                    alternar_estado(prod, cant)
+                                    st.rerun()
+        else:
+            st.markdown(
+                """
+                <div style="text-align: center; padding: 30px 10px; background: #121827; border-radius: 16px; border: 1px solid rgba(255,255,255,0.08);">
+                    <h3 style="color: #9ca3af; font-weight: 800; font-size: 16px; margin: 0;">SIN PEDIDOS ACTIVOS</h3>
+                </div>
+            """,
+                unsafe_allow_html=True,
+            )
 
 
 renderizar_aplicacion()
+
+# 6. PIE DE PÁGINA
+st.markdown(
+    """
+    <div class="footer-sutil">
+        <span>●</span> TIEMPO REAL · MOSTACHO BOTANAS
+    </div>
+""",
+    unsafe_allow_html=True,
+)
