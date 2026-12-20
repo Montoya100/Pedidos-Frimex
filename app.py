@@ -290,6 +290,8 @@ def cargar_configuracion_sistema():
                     data["pin_admin_pagos"]
                 ).strip():
                     data["pin_admin_pagos"] = "7031"
+                if "impresora_bt_nombre" not in data:
+                    data["impresora_bt_nombre"] = ""
                 return data
         except Exception:
             pass
@@ -520,6 +522,9 @@ def obtener_estado_global():
             config_guardada.get("pin_admin_pagos", "7031")
         ).strip()
         or "7031",
+        "impresora_bt_nombre": str(
+            config_guardada.get("impresora_bt_nombre", "")
+        ).strip(),
         "num_columnas": cols_saved,
         "dias_entrega_activos": config_guardada.get(
             "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
@@ -1075,7 +1080,7 @@ def mostrar_popup_camara_escaner(modo_scan, ticket_id_fijo="", titulo_ctx=""):
 
 
 
-@st.dialog("ETIQUETA BLUETOOTH 58MM", width="medium")
+@st.dialog("ETIQUETA 40×30 MM", width="medium")
 def mostrar_popup_etiqueta_bluetooth(
     ticket_id,
     cliente,
@@ -1089,52 +1094,24 @@ def mostrar_popup_etiqueta_bluetooth(
     line_items,
 ):
     codigo_barras_val = (codigo_cli or folio or ticket_id).strip().upper()
-    total_pzas = 0
-    filas_html = []
-    for it in line_items or []:
-        q = it.get("quantity", 1)
-        q_num = int(q) if float(q).is_integer() else q
-        total_pzas += q_num
-        nom = str(it.get("item_name", "Producto")).upper()
-        var = it.get("variant_name")
-        if not var or var == "Default":
-            var = it.get("option_values") or ""
-        if isinstance(var, list):
-            var = " / ".join([str(v.get("name") or v) for v in var if v])
-        v_str = (
-            f" ({var})"
-            if var and var != "Default" and str(var).strip()
-            else ""
-        )
-        filas_html.append(f"{q_num}x {nom}{v_str}")
+    cliente_upper = str(cliente or "").strip().upper()
+    logo_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
+    impresora_guardada = estado_global.get("impresora_bt_nombre", "") or ""
 
     payload_escpos = json.dumps(
         {
-            "marca": "MOSTACHO BOTANAS",
-            "cliente": cliente,
+            "cliente": cliente_upper,
             "codigo": codigo_barras_val,
-            "folio": str(folio),
-            "dia": dia or "SIN DIA",
-            "modalidad": modalidad,
-            "paquetes": int(num_paquetes),
-            "nota": nota_cliente or "",
-            "hora": hora_ticket or "",
-            "total_pzas": total_pzas,
-            "items": filas_html,
+            "logo_url": logo_src,
+            "impresora_guardada": impresora_guardada,
         },
         ensure_ascii=False,
     )
 
-    items_preview_html = "".join(
-        [
-            f'<div style="font-size:11px; font-weight:800; color:#000; border-bottom:1px dashed #94a3b8; padding:2px 0;">{ln}</div>'
-            for ln in filas_html
-        ]
-    )
-    nota_prev_html = (
-        f'<div style="margin-top:4px; font-size:10px; font-weight:900; color:#000; border:1px solid #000; padding:2px 4px; text-align:center;">NOTA: {nota_cliente}</div>'
-        if nota_cliente
-        else ""
+    logo_img_tag = (
+        f'<img id="lbl-logo" src="{logo_src}" alt="LOGO" style="max-height:24px; max-width:110px; object-fit:contain; filter:grayscale(100%) contrast(220%);" />'
+        if logo_src
+        else '<div style="font-size:11px; font-weight:900; letter-spacing:0.6px;">MOSTACHO</div>'
     )
 
     html_bt = f"""
@@ -1142,77 +1119,113 @@ def mostrar_popup_etiqueta_bluetooth(
     <html>
     <head>
     <meta charset="utf-8">
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <style>
-        * {{ box-sizing: border-box; font-family: 'Courier New', monospace; }}
+        * {{ box-sizing: border-box; font-family: 'Arial', 'Helvetica', sans-serif; }}
         body {{ margin: 0; padding: 6px; background: transparent; color: #f8fafc; }}
-        .ticket-58 {{
-            width: 240px; margin: 0 auto 10px auto; background: #ffffff; color: #000000;
-            padding: 10px 8px; border-radius: 6px; border: 2px solid #000;
+        .preview-wrap {{ display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; }}
+        .label-40x30 {{
+            width: 40mm;
+            height: 30mm;
+            background: #ffffff;
+            color: #000000;
+            border: 1.5px solid #000000;
+            border-radius: 3px;
+            padding: 1.8mm 2mm 1.5mm 2mm;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            text-align: center;
+            overflow: hidden;
+            transform: scale(1.75);
+            transform-origin: top center;
+            margin-bottom: 24mm;
         }}
-        .brand {{ text-align: center; font-size: 14px; font-weight: 900; letter-spacing: 0.5px; border-bottom: 2px solid #000; padding-bottom: 4px; }}
-        .cli {{ text-align: center; font-size: 15px; font-weight: 900; margin: 6px 0 2px 0; line-height: 1.15; }}
-        .meta {{ text-align: center; font-size: 10.5px; font-weight: 800; margin-bottom: 4px; }}
-        .badge {{ display: block; text-align: center; background: #000; color: #fff; font-size: 11px; font-weight: 900; padding: 3px; margin: 4px 0; }}
-        .barcode-box {{ text-align: center; margin: 6px 0 2px 0; font-size: 11px; font-weight: 900; letter-spacing: 2px; border-top: 1px dashed #000; padding-top: 5px; }}
-        .btns {{ display: flex; flex-direction: column; gap: 6px; width: 100%; font-family: sans-serif; }}
+        .lbl-top {{ width: 100%; display: flex; justify-content: center; align-items: center; height: 22px; }}
+        .lbl-cli {{
+            width: 100%;
+            font-size: 10.5px;
+            font-weight: 900;
+            line-height: 1.08;
+            text-transform: uppercase;
+            text-align: center;
+            word-break: break-word;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }}
+        .lbl-barcode-wrap {{ width: 100%; display: flex; justify-content: center; align-items: center; }}
+        #barcode-svg {{ width: 100%; max-height: 36px; height: auto; }}
+        .btns {{ display: flex; flex-direction: column; gap: 6px; width: 100%; }}
         button {{
             width: 100%; padding: 10px; border-radius: 10px; border: none;
             font-weight: 900; font-size: 12.5px; cursor: pointer; letter-spacing: 0.4px;
         }}
         .btn-bt {{ background: #0077ed; color: #fff; }}
         .btn-sys {{ background: #1e293b; color: #fff; }}
-        .status {{ text-align: center; font-family: sans-serif; font-size: 11px; font-weight: 800; color: #7dd3fc; margin-top: 4px; }}
+        .status {{ text-align: center; font-size: 11px; font-weight: 800; color: #7dd3fc; margin-top: 4px; }}
+        @media print {{
+            @page {{ size: 40mm 30mm; margin: 0; }}
+            body {{ margin: 0; padding: 0; background: #fff; }}
+            .btns, .status {{ display: none !important; }}
+            .preview-wrap {{ margin: 0; }}
+            .label-40x30 {{ transform: none; border: none; margin: 0; }}
+        }}
     </style>
     </head>
     <body>
-        <div class="ticket-58" id="area-impresion">
-            <div class="brand">MOSTACHO BOTANAS</div>
-            <div class="cli">{cliente}</div>
-            <div class="meta">#{folio} | {hora_ticket}</div>
-            <div class="badge">{dia or 'SIN DIA'} · {modalidad}</div>
-            <div class="meta">PAQUETES: {num_paquetes} | PIEZAS: {total_pzas}</div>
-            {nota_prev_html}
-            <div style="margin-top:5px;">{items_preview_html}</div>
-            <div class="barcode-box">||{codigo_barras_val}||</div>
+        <div class="preview-wrap">
+            <div class="label-40x30" id="area-impresion">
+                <div class="lbl-top">{logo_img_tag}</div>
+                <div class="lbl-cli">{cliente_upper}</div>
+                <div class="lbl-barcode-wrap"><svg id="barcode-svg"></svg></div>
+            </div>
         </div>
         <div class="btns">
-            <button class="btn-bt" onclick="imprimirBluetooth()">IMPRIMIR BLUETOOTH (58MM)</button>
+            <button class="btn-bt" onclick="imprimirBluetooth()">IMPRIMIR BLUETOOTH (40×30 MM)</button>
             <button class="btn-sys" onclick="window.print()">IMPRIMIR POR SISTEMA / PDF</button>
         </div>
-        <div id="bt-status" class="status">Listo para conectar impresora térmica</div>
+        <div id="bt-status" class="status">{("Impresora guardada: " + impresora_guardada) if impresora_guardada else "Listo para conectar impresora Bluetooth"}</div>
 
         <script>
         const DATA = {payload_escpos};
 
-        function escposBytes(d) {{
-            const enc = new TextEncoder();
-            const lines = [];
-            lines.push(new Uint8Array([0x1B, 0x40])); // init
-            lines.push(new Uint8Array([0x1B, 0x61, 0x01])); // center
-            lines.push(new Uint8Array([0x1B, 0x45, 0x01])); // bold on
-            lines.push(enc.encode(d.marca + "\n"));
-            lines.push(new Uint8Array([0x1D, 0x21, 0x11])); // double size
-            lines.push(enc.encode(d.cliente + "\n"));
-            lines.push(new Uint8Array([0x1D, 0x21, 0x00])); // normal
-            lines.push(enc.encode("#" + d.folio + "  " + d.hora + "\n"));
-            lines.push(enc.encode(d.dia + " - " + d.modalidad + "\n"));
-            lines.push(enc.encode("PAQ: " + d.paquetes + "  PZAS: " + d.total_pzas + "\n"));
-            if (d.nota) {{
-                lines.push(enc.encode("NOTA: " + d.nota + "\n"));
-            }}
-            lines.push(new Uint8Array([0x1B, 0x45, 0x00])); // bold off
-            lines.push(enc.encode("--------------------------------\n"));
-            lines.push(new Uint8Array([0x1B, 0x61, 0x00])); // left
-            (d.items || []).forEach(it => {{
-                lines.push(enc.encode(it + "\n"));
+        try {{
+            JsBarcode("#barcode-svg", DATA.codigo || "0000", {{
+                format: "CODE128",
+                lineColor: "#000000",
+                width: 1.4,
+                height: 24,
+                displayValue: true,
+                fontSize: 9,
+                fontOptions: "bold",
+                margin: 0
             }});
-            lines.push(enc.encode("--------------------------------\n"));
-            lines.push(new Uint8Array([0x1B, 0x61, 0x01])); // center
-            lines.push(enc.encode("COD: " + d.codigo + "\n\n\n\n"));
-            let total = lines.reduce((s, a) => s + a.length, 0);
+        }} catch (e) {{}}
+
+        function escposEtiqueta40x30(d) {{
+            const enc = new TextEncoder();
+            const chunks = [];
+            chunks.push(new Uint8Array([0x1B, 0x40])); // init
+            chunks.push(new Uint8Array([0x1B, 0x61, 0x01])); // center
+            chunks.push(new Uint8Array([0x1B, 0x45, 0x01])); // bold on
+            chunks.push(enc.encode("MOSTACHO BOTANAS\n"));
+            chunks.push(enc.encode(d.cliente + "\n"));
+            chunks.push(new Uint8Array([0x1B, 0x45, 0x00])); // bold off
+            // Code 128 barcode ESC/POS
+            chunks.push(new Uint8Array([0x1D, 0x68, 52])); // height
+            chunks.push(new Uint8Array([0x1D, 0x77, 2]));  // width
+            chunks.push(new Uint8Array([0x1D, 0x48, 2]));  // HRI below
+            const codeBytes = enc.encode("{{B" + d.codigo);
+            chunks.push(new Uint8Array([0x1D, 0x6B, 73, codeBytes.length]));
+            chunks.push(codeBytes);
+            chunks.push(enc.encode("\n\n\n"));
+            let total = chunks.reduce((s, a) => s + a.length, 0);
             const out = new Uint8Array(total);
             let offset = 0;
-            lines.forEach(a => {{ out.set(a, offset); offset += a.length; }});
+            chunks.forEach(a => {{ out.set(a, offset); offset += a.length; }});
             return out;
         }}
 
@@ -1224,14 +1237,15 @@ def mostrar_popup_etiqueta_bluetooth(
             }}
             try {{
                 stEl.innerText = 'Buscando impresora...';
-                const device = await navigator.bluetooth.requestDevice({{
+                const opts = {{
                     acceptAllDevices: true,
                     optionalServices: [
                         '000018f0-0000-1000-8000-00805f9b34fb',
                         'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
                         '49535343-fe7d-4ae5-8fa9-9fafd205e455'
                     ]
-                }});
+                }};
+                const device = await navigator.bluetooth.requestDevice(opts);
                 stEl.innerText = 'Conectando a ' + (device.name || 'Impresora') + '...';
                 const server = await device.gatt.connect();
                 const services = await server.getPrimaryServices();
@@ -1250,7 +1264,7 @@ def mostrar_popup_etiqueta_bluetooth(
                     stEl.innerText = 'No se encontró canal de escritura BT';
                     return;
                 }}
-                const bytes = escposBytes(DATA);
+                const bytes = escposEtiqueta40x30(DATA);
                 const chunk = 100;
                 for (let i = 0; i < bytes.length; i += chunk) {{
                     const slice = bytes.slice(i, i + chunk);
@@ -1260,7 +1274,7 @@ def mostrar_popup_etiqueta_bluetooth(
                         await writeChar.writeValue(slice);
                     }}
                 }}
-                stEl.innerText = 'Etiqueta enviada a imprimir';
+                stEl.innerText = 'Etiqueta 40×30 mm enviada a ' + (device.name || 'Impresora');
                 stEl.style.color = '#4ade80';
             }} catch (err) {{
                 stEl.innerText = 'Cancelado o error: ' + err.message;
@@ -1271,7 +1285,7 @@ def mostrar_popup_etiqueta_bluetooth(
     </body>
     </html>
     """
-    components.html(html_bt, height=430, scrolling=True)
+    components.html(html_bt, height=340, scrolling=False)
 
 
 def procesar_sincronizacion_offline():
@@ -4872,11 +4886,12 @@ def renderizar_aplicacion():
     elif st.session_state.vista_local == "AJUSTES":
         st.markdown("### AJUSTES")
 
-        tab_aj_pedido, tab_aj_clientes, tab_aj_tablero, tab_aj_sistema = (
+        tab_aj_pedido, tab_aj_clientes, tab_aj_tablero, tab_aj_impresora, tab_aj_sistema = (
             st.tabs([
                 "Nuevo Pedido",
                 "Clientes (Supabase)",
                 "Tablero y Notas",
+                "Impresora",
                 "Sistema y Equipo",
             ])
         )
@@ -5252,6 +5267,151 @@ def renderizar_aplicacion():
                     key="chk_sonido_nuevo_ticket",
                     on_change=toggle_sonido_callback,
                 )
+
+        # TAB IMPRESORA: CONFIGURACIÓN Y PRUEBA DE IMPRESIÓN 40×30 MM
+        with tab_aj_impresora:
+            st.markdown("#### Impresora Bluetooth (Etiqueta 40×30 mm)")
+            col_imp1, col_imp2 = st.columns([0.52, 0.48])
+            with col_imp1:
+                with st.form("form_guardar_impresora_bt"):
+                    imp_actual = estado_global.get("impresora_bt_nombre", "")
+                    nueva_imp_txt = st.text_input(
+                        "Nombre de referencia de la impresora Bluetooth:",
+                        value=imp_actual,
+                        placeholder="Ej. MTP-2, MPT-II, PT-210...",
+                    )
+                    if st.form_submit_button("GUARDAR IMPRESORA", use_container_width=True):
+                        imp_clean = nueva_imp_txt.strip()
+                        estado_global["impresora_bt_nombre"] = imp_clean
+                        config_guardada["impresora_bt_nombre"] = imp_clean
+                        guardar_configuracion_sistema(config_guardada)
+                        disparar_sync(guardar_disco=False)
+                        st.toast("Impresora guardada")
+                        st.rerun()
+
+                st.caption(
+                    "Selecciona la impresora desde Chrome/Edge usando el botón de prueba. "
+                    "La etiqueta está configurada a 40×30 mm: logo centrado arriba, "
+                    "nombre del cliente en mayúsculas negritas al centro y código de barras abajo."
+                )
+
+            with col_imp2:
+                logo_test_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
+                logo_test_tag = (
+                    f'<img src="{logo_test_src}" alt="LOGO" style="max-height:24px; max-width:110px; object-fit:contain; filter:grayscale(100%) contrast(220%);" />'
+                    if logo_test_src
+                    else '<div style="font-size:11px; font-weight:900;">MOSTACHO</div>'
+                )
+                html_test_imp = f"""
+                <!DOCTYPE html>
+                <html>
+                <head>
+                <meta charset="utf-8">
+                <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+                <style>
+                    * {{ box-sizing: border-box; font-family: Arial, sans-serif; }}
+                    body {{ margin: 0; padding: 6px; background: transparent; color: #fff; }}
+                    .wrap {{ display:flex; flex-direction:column; align-items:center; }}
+                    .lbl {{
+                        width: 40mm; height: 30mm; background: #fff; color: #000;
+                        border: 1.5px solid #000; border-radius: 3px;
+                        padding: 1.8mm 2mm 1.5mm 2mm;
+                        display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+                        transform: scale(1.4); transform-origin: top center; margin-bottom: 15mm;
+                    }}
+                    .cli {{ font-size: 10px; font-weight: 900; text-transform: uppercase; text-align: center; }}
+                    #bc-test {{ width: 100%; max-height: 34px; height: auto; }}
+                    button {{
+                        width: 100%; padding: 10px; border-radius: 10px; border: none;
+                        background: #0077ed; color: #fff; font-weight: 900; font-size: 12.5px; cursor: pointer;
+                    }}
+                    #st-imp {{ margin-top: 6px; font-size: 11px; font-weight: 800; color: #7dd3fc; text-align: center; }}
+                </style>
+                </head>
+                <body>
+                    <div class="wrap">
+                        <div class="lbl">
+                            <div>{logo_test_tag}</div>
+                            <div class="cli">CLIENTE DE PRUEBA</div>
+                            <svg id="bc-test"></svg>
+                        </div>
+                        <button onclick="conectarYProbar()">CONECTAR Y HACER PRUEBA (40×30 MM)</button>
+                        <div id="st-imp">Listo para vincular impresora Bluetooth</div>
+                    </div>
+                    <script>
+                        try {{
+                            JsBarcode("#bc-test", "PRUEBA-01", {{
+                                format: "CODE128", width: 1.4, height: 22,
+                                displayValue: true, fontSize: 9, fontOptions: "bold", margin: 0
+                            }});
+                        }} catch (e) {{}}
+                        async function conectarYProbar() {{
+                            const st = document.getElementById('st-imp');
+                            if (!navigator.bluetooth) {{
+                                st.innerText = 'Usa Chrome o Edge para conectar Bluetooth';
+                                return;
+                            }}
+                            try {{
+                                st.innerText = 'Buscando dispositivos...';
+                                const device = await navigator.bluetooth.requestDevice({{
+                                    acceptAllDevices: true,
+                                    optionalServices: [
+                                        '000018f0-0000-1000-8000-00805f9b34fb',
+                                        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+                                        '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+                                    ]
+                                }});
+                                st.innerText = 'Conectando a ' + (device.name || 'Impresora') + '...';
+                                const server = await device.gatt.connect();
+                                const services = await server.getPrimaryServices();
+                                let writeChar = null;
+                                for (const svc of services) {{
+                                    const chars = await svc.getCharacteristics();
+                                    for (const ch of chars) {{
+                                        if (ch.properties.write || ch.properties.writeWithoutResponse) {{
+                                            writeChar = ch;
+                                            break;
+                                        }}
+                                    }}
+                                    if (writeChar) break;
+                                }}
+                                if (!writeChar) {{
+                                    st.innerText = 'No se encontró característica de escritura';
+                                    return;
+                                }}
+                                const enc = new TextEncoder();
+                                const chunks = [
+                                    new Uint8Array([0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]),
+                                    enc.encode("MOSTACHO BOTANAS\nCLIENTE DE PRUEBA\n"),
+                                    new Uint8Array([0x1B, 0x45, 0x00, 0x1D, 0x68, 52, 0x1D, 0x77, 2, 0x1D, 0x48, 2]),
+                                    new Uint8Array([0x1D, 0x6B, 73, 11]),
+                                    enc.encode("{{BPRUEBA-01"),
+                                    enc.encode("\n\n\n")
+                                ];
+                                let total = chunks.reduce((s, a) => s + a.length, 0);
+                                const out = new Uint8Array(total);
+                                let off = 0;
+                                chunks.forEach(a => {{ out.set(a, off); off += a.length; }});
+                                for (let i = 0; i < out.length; i += 100) {{
+                                    const slice = out.slice(i, i + 100);
+                                    if (writeChar.properties.writeWithoutResponse) {{
+                                        await writeChar.writeValueWithoutResponse(slice);
+                                    }} else {{
+                                        await writeChar.writeValue(slice);
+                                    }}
+                                }}
+                                st.innerText = 'Prueba enviada a: ' + (device.name || 'Impresora');
+                                st.style.color = '#4ade80';
+                            }} catch (err) {{
+                                st.innerText = 'Cancelado o error: ' + err.message;
+                                st.style.color = '#fca5a5';
+                            }}
+                        }}
+                    </script>
+                </body>
+                </html>
+                """
+                components.html(html_test_imp, height=255, scrolling=False)
 
         # TAB 4: SISTEMA Y EQUIPO
         with tab_aj_sistema:
