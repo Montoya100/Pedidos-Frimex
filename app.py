@@ -1074,6 +1074,206 @@ def mostrar_popup_camara_escaner(modo_scan, ticket_id_fijo="", titulo_ctx=""):
         st.rerun()
 
 
+
+@st.dialog("ETIQUETA BLUETOOTH 58MM", width="medium")
+def mostrar_popup_etiqueta_bluetooth(
+    ticket_id,
+    cliente,
+    codigo_cli,
+    folio,
+    dia,
+    modalidad,
+    num_paquetes,
+    nota_cliente,
+    hora_ticket,
+    line_items,
+):
+    codigo_barras_val = (codigo_cli or folio or ticket_id).strip().upper()
+    total_pzas = 0
+    filas_html = []
+    for it in line_items or []:
+        q = it.get("quantity", 1)
+        q_num = int(q) if float(q).is_integer() else q
+        total_pzas += q_num
+        nom = str(it.get("item_name", "Producto")).upper()
+        var = it.get("variant_name")
+        if not var or var == "Default":
+            var = it.get("option_values") or ""
+        if isinstance(var, list):
+            var = " / ".join([str(v.get("name") or v) for v in var if v])
+        v_str = (
+            f" ({var})"
+            if var and var != "Default" and str(var).strip()
+            else ""
+        )
+        filas_html.append(f"{q_num}x {nom}{v_str}")
+
+    payload_escpos = json.dumps(
+        {
+            "marca": "MOSTACHO BOTANAS",
+            "cliente": cliente,
+            "codigo": codigo_barras_val,
+            "folio": str(folio),
+            "dia": dia or "SIN DIA",
+            "modalidad": modalidad,
+            "paquetes": int(num_paquetes),
+            "nota": nota_cliente or "",
+            "hora": hora_ticket or "",
+            "total_pzas": total_pzas,
+            "items": filas_html,
+        },
+        ensure_ascii=False,
+    )
+
+    items_preview_html = "".join(
+        [
+            f'<div style="font-size:11px; font-weight:800; color:#000; border-bottom:1px dashed #94a3b8; padding:2px 0;">{ln}</div>'
+            for ln in filas_html
+        ]
+    )
+    nota_prev_html = (
+        f'<div style="margin-top:4px; font-size:10px; font-weight:900; color:#000; border:1px solid #000; padding:2px 4px; text-align:center;">NOTA: {nota_cliente}</div>'
+        if nota_cliente
+        else ""
+    )
+
+    html_bt = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <style>
+        * {{ box-sizing: border-box; font-family: 'Courier New', monospace; }}
+        body {{ margin: 0; padding: 6px; background: transparent; color: #f8fafc; }}
+        .ticket-58 {{
+            width: 240px; margin: 0 auto 10px auto; background: #ffffff; color: #000000;
+            padding: 10px 8px; border-radius: 6px; border: 2px solid #000;
+        }}
+        .brand {{ text-align: center; font-size: 14px; font-weight: 900; letter-spacing: 0.5px; border-bottom: 2px solid #000; padding-bottom: 4px; }}
+        .cli {{ text-align: center; font-size: 15px; font-weight: 900; margin: 6px 0 2px 0; line-height: 1.15; }}
+        .meta {{ text-align: center; font-size: 10.5px; font-weight: 800; margin-bottom: 4px; }}
+        .badge {{ display: block; text-align: center; background: #000; color: #fff; font-size: 11px; font-weight: 900; padding: 3px; margin: 4px 0; }}
+        .barcode-box {{ text-align: center; margin: 6px 0 2px 0; font-size: 11px; font-weight: 900; letter-spacing: 2px; border-top: 1px dashed #000; padding-top: 5px; }}
+        .btns {{ display: flex; flex-direction: column; gap: 6px; width: 100%; font-family: sans-serif; }}
+        button {{
+            width: 100%; padding: 10px; border-radius: 10px; border: none;
+            font-weight: 900; font-size: 12.5px; cursor: pointer; letter-spacing: 0.4px;
+        }}
+        .btn-bt {{ background: #0077ed; color: #fff; }}
+        .btn-sys {{ background: #1e293b; color: #fff; }}
+        .status {{ text-align: center; font-family: sans-serif; font-size: 11px; font-weight: 800; color: #7dd3fc; margin-top: 4px; }}
+    </style>
+    </head>
+    <body>
+        <div class="ticket-58" id="area-impresion">
+            <div class="brand">MOSTACHO BOTANAS</div>
+            <div class="cli">{cliente}</div>
+            <div class="meta">#{folio} | {hora_ticket}</div>
+            <div class="badge">{dia or 'SIN DIA'} · {modalidad}</div>
+            <div class="meta">PAQUETES: {num_paquetes} | PIEZAS: {total_pzas}</div>
+            {nota_prev_html}
+            <div style="margin-top:5px;">{items_preview_html}</div>
+            <div class="barcode-box">||{codigo_barras_val}||</div>
+        </div>
+        <div class="btns">
+            <button class="btn-bt" onclick="imprimirBluetooth()">IMPRIMIR BLUETOOTH (58MM)</button>
+            <button class="btn-sys" onclick="window.print()">IMPRIMIR POR SISTEMA / PDF</button>
+        </div>
+        <div id="bt-status" class="status">Listo para conectar impresora térmica</div>
+
+        <script>
+        const DATA = {payload_escpos};
+
+        function escposBytes(d) {{
+            const enc = new TextEncoder();
+            const lines = [];
+            lines.push(new Uint8Array([0x1B, 0x40])); // init
+            lines.push(new Uint8Array([0x1B, 0x61, 0x01])); // center
+            lines.push(new Uint8Array([0x1B, 0x45, 0x01])); // bold on
+            lines.push(enc.encode(d.marca + "\n"));
+            lines.push(new Uint8Array([0x1D, 0x21, 0x11])); // double size
+            lines.push(enc.encode(d.cliente + "\n"));
+            lines.push(new Uint8Array([0x1D, 0x21, 0x00])); // normal
+            lines.push(enc.encode("#" + d.folio + "  " + d.hora + "\n"));
+            lines.push(enc.encode(d.dia + " - " + d.modalidad + "\n"));
+            lines.push(enc.encode("PAQ: " + d.paquetes + "  PZAS: " + d.total_pzas + "\n"));
+            if (d.nota) {{
+                lines.push(enc.encode("NOTA: " + d.nota + "\n"));
+            }}
+            lines.push(new Uint8Array([0x1B, 0x45, 0x00])); // bold off
+            lines.push(enc.encode("--------------------------------\n"));
+            lines.push(new Uint8Array([0x1B, 0x61, 0x00])); // left
+            (d.items || []).forEach(it => {{
+                lines.push(enc.encode(it + "\n"));
+            }});
+            lines.push(enc.encode("--------------------------------\n"));
+            lines.push(new Uint8Array([0x1B, 0x61, 0x01])); // center
+            lines.push(enc.encode("COD: " + d.codigo + "\n\n\n\n"));
+            let total = lines.reduce((s, a) => s + a.length, 0);
+            const out = new Uint8Array(total);
+            let offset = 0;
+            lines.forEach(a => {{ out.set(a, offset); offset += a.length; }});
+            return out;
+        }}
+
+        async function imprimirBluetooth() {{
+            const stEl = document.getElementById('bt-status');
+            if (!navigator.bluetooth) {{
+                stEl.innerText = 'Usa Chrome/Edge o el botón de Sistema';
+                return;
+            }}
+            try {{
+                stEl.innerText = 'Buscando impresora...';
+                const device = await navigator.bluetooth.requestDevice({{
+                    acceptAllDevices: true,
+                    optionalServices: [
+                        '000018f0-0000-1000-8000-00805f9b34fb',
+                        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+                        '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+                    ]
+                }});
+                stEl.innerText = 'Conectando a ' + (device.name || 'Impresora') + '...';
+                const server = await device.gatt.connect();
+                const services = await server.getPrimaryServices();
+                let writeChar = null;
+                for (const svc of services) {{
+                    const chars = await svc.getCharacteristics();
+                    for (const ch of chars) {{
+                        if (ch.properties.write || ch.properties.writeWithoutResponse) {{
+                            writeChar = ch;
+                            break;
+                        }}
+                    }}
+                    if (writeChar) break;
+                }}
+                if (!writeChar) {{
+                    stEl.innerText = 'No se encontró canal de escritura BT';
+                    return;
+                }}
+                const bytes = escposBytes(DATA);
+                const chunk = 100;
+                for (let i = 0; i < bytes.length; i += chunk) {{
+                    const slice = bytes.slice(i, i + chunk);
+                    if (writeChar.properties.writeWithoutResponse) {{
+                        await writeChar.writeValueWithoutResponse(slice);
+                    }} else {{
+                        await writeChar.writeValue(slice);
+                    }}
+                }}
+                stEl.innerText = 'Etiqueta enviada a imprimir';
+                stEl.style.color = '#4ade80';
+            }} catch (err) {{
+                stEl.innerText = 'Cancelado o error: ' + err.message;
+                stEl.style.color = '#fca5a5';
+            }}
+        }}
+        </script>
+    </body>
+    </html>
+    """
+    components.html(html_bt, height=430, scrolling=True)
+
+
 def procesar_sincronizacion_offline():
     if "kds_offline_sync" in st.query_params:
         try:
@@ -2393,7 +2593,8 @@ st.markdown(
 
     div.element-container:has(.pin-btn-anchor),
     div.element-container:has(.paq-btn-anchor),
-    div.element-container:has(.scan-btn-anchor) { display: none !important; height: 0 !important; }
+    div.element-container:has(.scan-btn-anchor),
+    div.element-container:has(.print-btn-anchor) { display: none !important; height: 0 !important; }
 
     @keyframes slideItemCarrusel { from { opacity: 0.35; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
     div.element-container:has(.espejo-anchor-hidden) { display: none !important; margin: 0 !important; padding: 0 !important; height: 0 !important; }
@@ -3619,9 +3820,9 @@ def renderizar_aplicacion():
                         )
 
                         icono_mod_svg = (
-                            '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>'
+                            '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path><path d="M9 21v-6h6v6"></path></svg>'
                             if es_recoger_casa
-                            else '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+                            else '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
                         )
                         badge_modalidad_html = f'<span style="background: {bg_variante_tarjeta}; color: {txt_variante_tarjeta}; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; gap: 4px;">{icono_mod_svg}<span>{tipo_entrega}</span></span>'
                         badge_codigo_html = (
@@ -3769,8 +3970,8 @@ def renderizar_aplicacion():
                                 tarjeta_cliente_html, unsafe_allow_html=True
                             )
 
-                            col_act1, col_act2, col_act3, col_act4 = st.columns(
-                                [0.22, 0.25, 0.25, 0.28]
+                            col_act1, col_act2, col_act3, col_act4, col_act5 = st.columns(
+                                [0.18, 0.20, 0.21, 0.21, 0.20]
                             )
                             with col_act1:
                                 pin_cls = f"pin-btn-{ticket_id}"
@@ -3829,6 +4030,30 @@ def renderizar_aplicacion():
                                     st.rerun()
 
                             with col_act4:
+                                prn_cls = f"print-btn-{ticket_id}"
+                                st.markdown(
+                                    f"<style>div.element-container:has(.{prn_cls}) + div.element-container button {{ background: #0f172a !important; color: #ffffff !important; border: none !important; height: 38px !important; border-radius: 12px !important; }} div.element-container:has(.{prn_cls}) + div.element-container button p {{ color: #ffffff !important; font-size: 10px !important; }}</style><div class=\"print-btn-anchor {prn_cls}\"></div>",
+                                    unsafe_allow_html=True,
+                                )
+                                if st.button(
+                                    "IMPRIMIR",
+                                    key=f"btn_print_ticket_{ticket_id}",
+                                    use_container_width=True,
+                                ):
+                                    mostrar_popup_etiqueta_bluetooth(
+                                        ticket_id=ticket_id,
+                                        cliente=titulo_principal,
+                                        codigo_cli=codigo_cli_hdr,
+                                        folio=receipt_number,
+                                        dia=dia_asignado or "SIN DÍA",
+                                        modalidad=tipo_entrega,
+                                        num_paquetes=num_paquetes,
+                                        nota_cliente=texto_nota_banner,
+                                        hora_ticket=hora_ticket,
+                                        line_items=line_items,
+                                    )
+
+                            with col_act5:
                                 opciones_dias = ["SIN ASIGNAR"] + dias_activos
                                 if (
                                     dia_asignado
