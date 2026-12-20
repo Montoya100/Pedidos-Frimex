@@ -1667,8 +1667,9 @@ def alternar_estado(producto, cantidad_actual):
         if colab:
             act_rk = estado_global["ranking_colaboradores"].get(colab, 0)
             estado_global["ranking_colaboradores"][colab] = act_rk + cant_sumar
+        cant_prev_acum = estado_global["cantidades_al_completar"].get(producto, 0)
         estado_global["completados"].add(producto)
-        estado_global["cantidades_al_completar"][producto] = cant_sumar
+        estado_global["cantidades_al_completar"][producto] = cant_prev_acum + cant_sumar
     estado_global["descartar_celebracion"] = False
     disparar_sync()
 
@@ -2892,7 +2893,6 @@ def renderizar_aplicacion():
             )
             if cant_total > cant_marcada:
                 estado_global["completados"].remove(prod)
-                estado_global["cantidades_al_completar"].pop(prod, None)
 
     if "num_campos_colab" not in st.session_state:
         st.session_state.num_campos_colab = max(
@@ -5127,128 +5127,150 @@ def renderizar_aplicacion():
                     disparar_sync()
                     st.rerun()
             else:
-                productos_ordenados = sorted(
-                    conteo_productos.items(),
+                pendientes_tablero = sorted(
+                    [
+                        (p, c)
+                        for p, c in conteo_productos.items()
+                        if p not in estado_global["completados"]
+                    ],
                     key=lambda item: (
-                        2
-                        if item[0] in estado_global["completados"]
-                        else (0 if item[0] in urgentes_activos else 1),
+                        0 if item[0] in urgentes_activos else 1,
                         normalizar_texto_orden(item[0]),
                     ),
                 )
-                num_cols = int(estado_global["num_columnas"])
-                cols = st.columns(num_cols)
+                terminados_tablero = sorted(
+                    [
+                        (p, c)
+                        for p, c in conteo_productos.items()
+                        if p in estado_global["completados"]
+                    ],
+                    key=lambda item: normalizar_texto_orden(item[0]),
+                )
 
-                for i, (prod, cant_total) in enumerate(productos_ordenados):
-                    col_actual = cols[i % num_cols]
-                    es_completado = prod in estado_global["completados"]
-                    es_infinito = prod in infinitos_activos
-                    es_urgente = prod in urgentes_activos
-                    colab_asignado = estado_global[
-                        "asignaciones_productos"
-                    ].get(prod)
-                    tiempo_creacion = estado_global[
-                        "tiempos_creacion_manual"
-                    ].get(prod, 0)
-                    es_nuevo_azul = (
-                        ahora_epoch - tiempo_creacion < 30
-                    ) and not es_completado
+                def renderizar_grid_tablero(lista_items):
+                    num_cols = int(estado_global["num_columnas"])
+                    cols = st.columns(num_cols)
+                    for i, (prod, cant_total) in enumerate(lista_items):
+                        col_actual = cols[i % num_cols]
+                        es_completado = prod in estado_global["completados"]
+                        es_infinito = prod in infinitos_activos
+                        es_urgente = prod in urgentes_activos
+                        colab_asignado = estado_global[
+                            "asignaciones_productos"
+                        ].get(prod)
+                        tiempo_creacion = estado_global[
+                            "tiempos_creacion_manual"
+                        ].get(prod, 0)
+                        es_nuevo_azul = (
+                            ahora_epoch - tiempo_creacion < 30
+                        ) and not es_completado
 
-                    cant_mostrar = (
-                        "∞"
-                        if es_infinito
-                        else (
-                            cant_total
-                            if es_completado
-                            else cant_total
-                            - estado_global["cantidades_al_completar"].get(
-                                prod, 0
+                        cant_terminada_prev = (
+                            estado_global["cantidades_al_completar"].get(prod, 0)
+                            if (not es_completado and not es_infinito)
+                            else 0
+                        )
+                        cant_mostrar = (
+                            "∞"
+                            if es_infinito
+                            else (
+                                cant_total
+                                if es_completado
+                                else max(0, cant_total - cant_terminada_prev)
                             )
                         )
-                    )
-                    if es_completado:
-                        clase_tarjeta, texto_boton_estado = (
-                            "card-master-completado",
-                            "✓ LISTO",
-                        )
-                    elif es_nuevo_azul:
-                        clase_tarjeta, texto_boton_estado = (
-                            "card-master-nuevo-azul anim-azul-nuevo",
-                            "TERMINAR",
-                        )
-                    elif es_urgente:
-                        clase_tarjeta, texto_boton_estado = (
-                            "card-master-urgente",
-                            "TERMINAR",
-                        )
-                    elif colab_asignado:
-                        clase_tarjeta, texto_boton_estado = (
-                            "card-master-asignado",
-                            "TERMINAR",
-                        )
-                    else:
-                        clase_tarjeta, texto_boton_estado = (
-                            "card-master-pendiente",
-                            "TERMINAR",
-                        )
+                        if es_completado:
+                            clase_tarjeta, texto_boton_estado = (
+                                "card-master-completado",
+                                "✓ LISTO",
+                            )
+                        elif es_nuevo_azul:
+                            clase_tarjeta, texto_boton_estado = (
+                                "card-master-nuevo-azul anim-azul-nuevo",
+                                "TERMINAR",
+                            )
+                        elif es_urgente:
+                            clase_tarjeta, texto_boton_estado = (
+                                "card-master-urgente",
+                                "TERMINAR",
+                            )
+                        elif colab_asignado:
+                            clase_tarjeta, texto_boton_estado = (
+                                "card-master-asignado",
+                                "TERMINAR",
+                            )
+                        else:
+                            clase_tarjeta, texto_boton_estado = (
+                                "card-master-pendiente",
+                                "TERMINAR",
+                            )
 
-                    html_colab_asignado = (
-                        f'<div class="colab-asignado-txt">{colab_asignado}</div>'
-                        if colab_asignado
-                        else ""
-                    )
-                    cant_terminada_prev = (
-                        estado_global["cantidades_al_completar"].get(prod, 0)
-                        if (not es_completado and not es_infinito)
-                        else 0
-                    )
-                    html_badge_terminado_corner = (
-                        f'<div style="font-size: 10px; font-weight: 900; color: #bbf7d0; background: rgba(21,128,61,0.55); padding: 1px 6px; border-radius: 6px; margin-top: 2px; text-align: right; display: inline-block;">✓ {cant_terminada_prev} listo</div>'
-                        if cant_terminada_prev > 0
-                        else ""
-                    )
-                    with col_actual:
-                        st.markdown(
-                            f'<div class="card-master-container {clase_tarjeta}"><div class="card-content-top"><div class="card-master-title" title="{prod}">{prod}</div><div style="display:flex; flex-direction:column; align-items:flex-end; justify-content:center;"><div class="card-master-num">{cant_mostrar}</div>{html_badge_terminado_corner}</div></div>{html_colab_asignado}</div>',
-                            unsafe_allow_html=True,
+                        html_colab_asignado = (
+                            f'<div class="colab-asignado-txt">{colab_asignado}</div>'
+                            if colab_asignado
+                            else ""
                         )
-                        c_btn1, c_btn2 = st.columns([0.48, 0.52])
-                        with c_btn1:
+                        html_badge_terminado_corner = (
+                            f'<div style="font-size: 10px; font-weight: 900; color: #bbf7d0; background: rgba(21,128,61,0.55); padding: 1px 6px; border-radius: 6px; margin-top: 2px; text-align: right; display: inline-block;">✓ {cant_terminada_prev} listo</div>'
+                            if cant_terminada_prev > 0
+                            else ""
+                        )
+                        with col_actual:
                             st.markdown(
-                                '<div class="tablero-estado-btn-anchor"></div>',
+                                f'<div class="card-master-container {clase_tarjeta}"><div class="card-content-top"><div class="card-master-title" title="{prod}">{prod}</div><div style="display:flex; flex-direction:column; align-items:flex-end; justify-content:center;"><div class="card-master-num">{cant_mostrar}</div>{html_badge_terminado_corner}</div></div>{html_colab_asignado}</div>',
                                 unsafe_allow_html=True,
                             )
-                            if st.button(
-                                texto_boton_estado,
-                                key=f"btn_prod_{prod}",
-                                use_container_width=True,
-                            ):
-                                alternar_estado(prod, cant_mostrar)
-                                st.rerun()
-                        with c_btn2:
-                            opciones_colab = ["NINGUNO"] + estado_global[
-                                "colaboradores"
-                            ]
-                            if (
-                                colab_asignado
-                                and colab_asignado not in opciones_colab
-                            ):
-                                opciones_colab.append(colab_asignado)
-                            st.selectbox(
-                                f"Asignar {prod}",
-                                options=opciones_colab,
-                                index=opciones_colab.index(colab_asignado)
-                                if colab_asignado in opciones_colab
-                                else 0,
-                                key=f"select_asignar_{prod}",
-                                label_visibility="collapsed",
-                                on_change=asignar_colaborador_callback,
-                                args=(prod,),
+                            c_btn1, c_btn2 = st.columns([0.48, 0.52])
+                            with c_btn1:
+                                st.markdown(
+                                    '<div class="tablero-estado-btn-anchor"></div>',
+                                    unsafe_allow_html=True,
+                                )
+                                if st.button(
+                                    texto_boton_estado,
+                                    key=f"btn_prod_{prod}",
+                                    use_container_width=True,
+                                ):
+                                    alternar_estado(prod, cant_mostrar)
+                                    st.rerun()
+                            with c_btn2:
+                                opciones_colab = ["NINGUNO"] + estado_global[
+                                    "colaboradores"
+                                ]
+                                if (
+                                    colab_asignado
+                                    and colab_asignado not in opciones_colab
+                                ):
+                                    opciones_colab.append(colab_asignado)
+                                st.selectbox(
+                                    f"Asignar {prod}",
+                                    options=opciones_colab,
+                                    index=opciones_colab.index(colab_asignado)
+                                    if colab_asignado in opciones_colab
+                                    else 0,
+                                    key=f"select_asignar_{prod}",
+                                    label_visibility="collapsed",
+                                    on_change=asignar_colaborador_callback,
+                                    args=(prod,),
+                                )
+                            st.markdown(
+                                "<div style='margin-bottom: 6px;'></div>",
+                                unsafe_allow_html=True,
                             )
-                        st.markdown(
-                            "<div style='margin-bottom: 6px;'></div>",
-                            unsafe_allow_html=True,
-                        )
+
+                if pendientes_tablero:
+                    renderizar_grid_tablero(pendientes_tablero)
+
+                if terminados_tablero:
+                    st.markdown(
+                        '<div style="display: flex; align-items: center; gap: 10px; margin: 18px 0 10px 0;">'
+                        '<div style="flex: 1; height: 2px; background: #15803d;"></div>'
+                        f'<span style="font-size: 12px; font-weight: 900; color: #22c55e; letter-spacing: 0.8px;">✓ TERMINADOS ({len(terminados_tablero)})</span>'
+                        '<div style="flex: 1; height: 2px; background: #15803d;"></div>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
+                    renderizar_grid_tablero(terminados_tablero)
         else:
             st.markdown(
                 '<div style="text-align: center; padding: 30px 10px; color: #6b7280;"><h4 style="font-weight: 800; font-size: 14px; letter-spacing: 1px;">SIN ÓRDENES PENDIENTES</h4></div>',
