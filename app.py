@@ -4451,4 +4451,675 @@ def renderizar_aplicacion():
                                 unsafe_allow_html=True,
                             )
                             c_ab_inp, c_ab_btn, c_liq_btn = st.columns(
-                                [0.
+                                [0.36, 0.28, 0.36]
+                            )
+                            with c_ab_inp:
+                                monto_abonar_val = st.number_input(
+                                    f"Abono {tid_c}",
+                                    min_value=0.0,
+                                    value=0.0,
+                                    step=100.0,
+                                    format="%.2f",
+                                    label_visibility="collapsed",
+                                    key=f"inp_abono_{tid_c}",
+                                )
+                            with c_ab_btn:
+                                if st.button(
+                                    "+ ABONAR",
+                                    key=f"btn_reg_abono_{tid_c}",
+                                    use_container_width=True,
+                                ):
+                                    registrar_abono_ticket(
+                                        tid_c, monto_abonar_val, monto_tot_c
+                                    )
+                                    st.rerun()
+                            with c_liq_btn:
+                                if st.button(
+                                    "LIQUIDAR TODO",
+                                    key=f"btn_cobrar_ok_{tid_c}",
+                                    use_container_width=True,
+                                ):
+                                    if monto_tot_c > 0:
+                                        estado_global["abonos_ruta_tickets"][
+                                            tid_c
+                                        ] = monto_tot_c
+                                    alternar_pago_ruta(tid_c)
+                                    st.rerun()
+                    else:
+                        st.success(
+                            "¡Todos los pedidos configurados están pagados!"
+                        )
+
+                    if ya_cobrados:
+                        st.markdown("---")
+                        st.markdown("#### PAGADOS")
+                        for ped_ok in ya_cobrados:
+                            tid_ok = ped_ok["ticket_id"]
+                            st.markdown(
+                                f'<div class="pro-debt-card paid"><div style="display:flex; justify-content:space-between;"><div style="font-size:14px; font-weight:900; color:#e2e8f0;">{ped_ok["cliente"]}</div><span class="pro-pill-pagado">✓ PAGADO</span></div></div>',
+                                unsafe_allow_html=True,
+                            )
+                            if st.button(
+                                "DEVOLVER A POR COBRAR",
+                                key=f"btn_unpay_{tid_ok}",
+                                use_container_width=True,
+                            ):
+                                alternar_pago_ruta(tid_ok)
+                                st.rerun()
+                else:
+                    st.info("Sin pedidos configurados para control de pagos.")
+
+    # SECCIÓN 2: AJUSTES ORDENADOS CON PESTAÑAS Y SUPABASE
+    elif st.session_state.vista_local == "AJUSTES":
+        st.markdown("### AJUSTES")
+
+        tab_aj_pedido, tab_aj_clientes, tab_aj_tablero, tab_aj_sistema = (
+            st.tabs([
+                "Nuevo Pedido",
+                "Clientes (Supabase)",
+                "Tablero y Notas",
+                "Sistema y Equipo",
+            ])
+        )
+
+        # TAB 1: NUEVO PEDIDO CON BUSCADOR QUE AUTORELLENA
+        with tab_aj_pedido:
+            clientes_base_adj = [
+                c
+                for c in estado_global.get("clientes_base", [])
+                if isinstance(c, dict)
+            ]
+            col_np_busq, col_np_sync = st.columns([0.74, 0.26])
+            with col_np_busq:
+                if clientes_base_adj:
+                    opciones_cb_manual = ["MANUAL / NUEVO"] + [
+                        f"{c.get('codigo', '')} · {c.get('nombre', '')}"
+                        for c in clientes_base_adj
+                    ]
+                    st.selectbox(
+                        "Buscar cliente (escribe nombre o código para autorrellenar):",
+                        options=opciones_cb_manual,
+                        key="sel_cli_manual_form",
+                        on_change=aplicar_cliente_frecuente_manual_form_callback,
+                    )
+                else:
+                    st.info("Aún no hay clientes cargados desde Supabase.")
+            with col_np_sync:
+                st.markdown(
+                    "<div style='height:28px;'></div>", unsafe_allow_html=True
+                )
+                if st.button(
+                    "SINCRONIZAR SUPABASE",
+                    key="btn_sync_sb_manual",
+                    use_container_width=True,
+                ):
+                    estado_global["clientes_base"] = (
+                        cargar_clientes_permanentes_disco(
+                            estado_global.get("clientes_base", [])
+                        )
+                    )
+                    disparar_sync(guardar_disco=False)
+                    st.toast("Clientes actualizados desde Supabase")
+                    st.rerun()
+
+            with st.form("form_pedido_manual_ajustes", clear_on_submit=True):
+                c_cod_m, c_nom_m = st.columns([0.32, 0.68])
+                with c_cod_m:
+                    cod_cli_man = st.text_input(
+                        "Código:",
+                        key="inp_cod_manual_t",
+                        placeholder="Ej. CLI01",
+                    )
+                with c_nom_m:
+                    cliente_man_txt = st.text_input(
+                        "Cliente:",
+                        key="inp_cli_manual_t",
+                        placeholder="Nombre del cliente",
+                    )
+
+                dias_act_form = estado_global.get(
+                    "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
+                )
+                c_d_man, c_m_man = st.columns(2)
+                with c_d_man:
+                    dia_man_sel = st.selectbox(
+                        "Día de entrega:",
+                        options=dias_act_form,
+                        key="sel_dia_manual_t",
+                    )
+                with c_m_man:
+                    mod_man_sel = st.selectbox(
+                        "Modalidad:",
+                        options=["PEDIDO EN RUTA", "PASAR A RECOGER"],
+                        key="sel_mod_manual_t",
+                    )
+
+                c_paq_m, c_tot_m = st.columns(2)
+                with c_paq_m:
+                    paq_man_num = st.number_input(
+                        "Paquetes:", min_value=1, max_value=50, value=1, step=1
+                    )
+                with c_tot_m:
+                    monto_man_num = st.number_input(
+                        "Total $ (opcional):",
+                        min_value=0.0,
+                        value=0.0,
+                        step=50.0,
+                        format="%.2f",
+                    )
+
+                nota_man_txt = st.text_input("Nota (opcional):")
+                productos_man_txt = st.text_area(
+                    "Artículos (1 por línea):",
+                    placeholder="3 CACAHUATE ESPAÑOL\n2 PAPA SALADA\n1 GOMITA ENCHILADA",
+                    height=115,
+                )
+
+                if st.form_submit_button(
+                    "CREAR PEDIDO", use_container_width=True
+                ):
+                    items_parseados = parsear_lineas_productos_manuales(
+                        productos_man_txt
+                    )
+                    cod_m_clean = cod_cli_man.strip().upper()
+                    nom_m_clean = cliente_man_txt.strip().upper()
+
+                    if cod_m_clean and nom_m_clean:
+                        dueno_m = buscar_cliente_en_base(codigo=cod_m_clean)
+                        if dueno_m and dueno_m["nombre"] != nom_m_clean:
+                            st.error(
+                                f"El código {cod_m_clean} ya es exclusivo de {dueno_m['nombre']}."
+                            )
+                            st.stop()
+
+                    if not nom_m_clean:
+                        st.error("Escribe el nombre del cliente.")
+                    elif not items_parseados:
+                        st.error("Agrega al menos un artículo al pedido.")
+                    else:
+                        if cod_m_clean:
+                            guardar_cliente_en_base(
+                                cod_m_clean,
+                                nom_m_clean,
+                                dia_habitual=dia_man_sel,
+                                modalidad_habitual=mod_man_sel,
+                            )
+                        ahora_utc_m = datetime.now(timezone.utc)
+                        nuevo_id_m = f"MAN_{int(time.time() * 1000)}"
+                        folio_m = (
+                            f"M-{len(estado_global['tickets_manuales']) + 1:02d}"
+                        )
+                        estado_global["tickets_manuales"].append({
+                            "id": nuevo_id_m,
+                            "receipt_number": folio_m,
+                            "created_at": ahora_utc_m.isoformat(),
+                            "receipt_date": ahora_utc_m.isoformat(),
+                            "customer_name": nom_m_clean,
+                            "note": nota_man_txt.strip().upper(),
+                            "total_money": float(monto_man_num),
+                            "line_items": items_parseados,
+                            "es_manual": True,
+                        })
+                        estado_global["titulos_personalizados_tickets"][
+                            nuevo_id_m
+                        ] = nom_m_clean
+                        if cod_m_clean:
+                            estado_global["codigos_clientes_tickets"][
+                                nuevo_id_m
+                            ] = cod_m_clean
+                        estado_global["dias_entrega_tickets"][nuevo_id_m] = (
+                            dia_man_sel
+                        )
+                        estado_global["tipos_entrega_tickets"][nuevo_id_m] = (
+                            mod_man_sel
+                        )
+                        estado_global["paquetes_tickets"][nuevo_id_m] = int(
+                            paq_man_num
+                        )
+                        if float(monto_man_num) > 0:
+                            estado_global["montos_manuales_tickets"][
+                                nuevo_id_m
+                            ] = float(monto_man_num)
+                        if nota_man_txt.strip():
+                            estado_global["notas_personalizadas_tickets"][
+                                nuevo_id_m
+                            ] = nota_man_txt.strip().upper()
+                        estado_global["descartar_celebracion"] = False
+                        estado_global["descartar_celebracion_tickets"] = False
+                        disparar_sync()
+                        st.toast(f"Pedido {folio_m} para {nom_m_clean} creado")
+                        st.rerun()
+
+        # TAB 2: CLIENTES EN SUPABASE
+        with tab_aj_clientes:
+            col_sb1, col_sb2, col_sb3 = st.columns([0.50, 0.25, 0.25])
+            with col_sb1:
+                st.markdown("#### Clientes en Supabase")
+            with col_sb2:
+                if st.button("REFRESCAR", key="btn_refrescar_sb_tab", type="primary", use_container_width=True):
+                    res_sb = cargar_clientes_supabase()
+                    if res_sb is not None:
+                        estado_global["clientes_base"] = sorted(res_sb, key=lambda x: x.get("nombre", ""))
+                        guardar_clientes_permanentes_disco(estado_global["clientes_base"])
+                        disparar_sync(guardar_disco=False)
+                        st.toast(f"{len(res_sb)} clientes cargados")
+                        st.rerun()
+                    else:
+                        st.error("No se pudo leer de Supabase. Usa PROBAR.")
+            with col_sb3:
+                if st.button("PROBAR", key="btn_probar_sb_tab", use_container_width=True):
+                    url_test = f"{SUPABASE_URL}/rest/v1/{SUPABASE_TABLE}?select=*"
+                    try:
+                        r_test = requests.get(url_test, headers=HEADERS_SUPABASE, timeout=5)
+                        st.write("HTTP:", r_test.status_code)
+                        st.write("Respuesta:", r_test.text[:800])
+                    except Exception as e:
+                        st.error(f"Error: {e}")
+
+            col_cb_form, col_cb_lista = st.columns([0.40, 0.60])
+
+            with col_cb_form:
+                cod_edit = st.session_state.get("cliente_editando_codigo")
+                cli_edit_obj = buscar_cliente_en_base(codigo=cod_edit) if cod_edit else None
+                st.markdown(f"**{'Editar Cliente (' + cod_edit + ')' if cli_edit_obj else 'Agregar Nuevo Cliente'}**")
+                dias_act_cli = estado_global.get("dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"])
+                opciones_dia_cli = [""] + dias_act_cli
+                dia_val_def = cli_edit_obj.get("dia_habitual", "") if cli_edit_obj else ""
+                idx_dia_def = opciones_dia_cli.index(dia_val_def) if dia_val_def in opciones_dia_cli else 0
+                opciones_mod_cli = ["PEDIDO EN RUTA", "PASAR A RECOGER"]
+                mod_val_def = cli_edit_obj.get("modalidad_habitual", "PEDIDO EN RUTA") if cli_edit_obj else "PEDIDO EN RUTA"
+                idx_mod_def = opciones_mod_cli.index(mod_val_def) if mod_val_def in opciones_mod_cli else 0
+
+                with st.form("form_cli_supabase_tab", clear_on_submit=True):
+                    f_cod = st.text_input("Código:", value=cli_edit_obj.get("codigo", "") if cli_edit_obj else "", placeholder="Ej. CLI01")
+                    f_nom = st.text_input("Nombre:", value=cli_edit_obj.get("nombre", "") if cli_edit_obj else "", placeholder="Nombre del cliente")
+                    f_dia = st.selectbox("Día habitual:", options=opciones_dia_cli, index=idx_dia_def)
+                    f_mod = st.selectbox("Modalidad:", options=opciones_mod_cli, index=idx_mod_def)
+                    if st.form_submit_button("GUARDAR EN SUPABASE", use_container_width=True):
+                        ok, msg = guardar_cliente_en_base(f_cod, f_nom, dia_habitual=f_dia, modalidad_habitual=f_mod, codigo_anterior=cod_edit)
+                        if ok:
+                            st.session_state.cliente_editando_codigo = None
+                            st.success(msg)
+                            st.rerun()
+                        else:
+                            st.error(msg)
+                if cli_edit_obj and st.button("CANCELAR EDICIÓN", key="btn_cancel_edit_cli", use_container_width=True):
+                    st.session_state.cliente_editando_codigo = None
+                    st.rerun()
+
+            with col_cb_lista:
+                busq_cli = st.text_input("Filtrar lista:", value="", placeholder="Buscar código o nombre...", key="inp_filtro_cli_sb").strip().upper()
+                lista_clientes_sb = [c for c in estado_global.get("clientes_base", []) if isinstance(c, dict)]
+                if busq_cli:
+                    lista_clientes_sb = [c for c in lista_clientes_sb if busq_cli in c.get("codigo", "").upper() or busq_cli in c.get("nombre", "").upper()]
+                st.caption(f"Mostrando {len(lista_clientes_sb)} clientes")
+                if lista_clientes_sb:
+                    for c_item in lista_clientes_sb:
+                        c_cod = c_item.get("codigo", "")
+                        c_nom = c_item.get("nombre", "")
+                        c_dia = c_item.get("dia_habitual", "") or "SIN DÍA"
+                        c_mod = c_item.get("modalidad_habitual", "PEDIDO EN RUTA")
+                        st.markdown(f"<div style='background:#121827; padding:8px 12px; border-radius:10px; margin-bottom:4px;'><span style='color:#38bdf8; font-weight:900; font-family:JetBrains Mono, monospace;'>{c_cod}</span> <span style='color:#ffffff; font-weight:800;'>{c_nom}</span><div style='font-size:10.5px; color:#94a3b8; margin-top:2px;'>{c_dia} · {c_mod}</div></div>", unsafe_allow_html=True)
+                        cc_e, cc_d = st.columns(2)
+                        with cc_e:
+                            if st.button("EDITAR", key=f"btn_edit_cli_{c_cod}", use_container_width=True):
+                                st.session_state.cliente_editando_codigo = c_cod
+                                st.rerun()
+                        with cc_d:
+                            if st.button("ELIMINAR", key=f"btn_del_cli_{c_cod}", use_container_width=True):
+                                eliminar_cliente_de_base(c_cod)
+                                st.toast(f"Cliente {c_cod} eliminado")
+                                st.rerun()
+                else:
+                    st.info("Sin clientes para mostrar. Presiona REFRESCAR o PROBAR.")
+
+        # TAB 3: TABLERO Y NOTAS
+        with tab_aj_tablero:
+            c_tb1, c_tb2 = st.columns([0.50, 0.50])
+            with c_tb1:
+                st.markdown("#### Producto Directo en Tablero")
+                with st.form("form_manual", clear_on_submit=True):
+                    prod_manual = st.text_input("Producto:")
+                    cant_manual = st.number_input(
+                        "Cantidad:", min_value=1, value=1, step=1
+                    )
+                    es_infinito = st.checkbox("Modo Infinito (∞)")
+                    es_urgente_nuevo = st.checkbox("Marcar Urgente")
+                    if (
+                        st.form_submit_button(
+                            "AGREGAR", use_container_width=True
+                        )
+                        and prod_manual.strip()
+                    ):
+                        nombre_clean = prod_manual.strip().upper()
+                        actual_data = estado_global[
+                            "productos_manuales_global"
+                        ].get(nombre_clean)
+                        cant_prev = (
+                            actual_data.get("cantidad", 0)
+                            if isinstance(actual_data, dict)
+                            else (actual_data or 0)
+                        )
+                        inf_prev = (
+                            actual_data.get("infinito", False)
+                            if isinstance(actual_data, dict)
+                            else False
+                        )
+                        urg_prev = (
+                            actual_data.get("urgente", False)
+                            if isinstance(actual_data, dict)
+                            else False
+                        )
+                        nuevo_urgente = es_urgente_nuevo or urg_prev
+                        estado_global["productos_manuales_global"][
+                            nombre_clean
+                        ] = {
+                            "cantidad": 1
+                            if (es_infinito or inf_prev)
+                            else (cant_prev + int(cant_manual)),
+                            "infinito": es_infinito or inf_prev,
+                            "urgente": nuevo_urgente,
+                        }
+                        estado_global["tiempos_creacion_manual"][
+                            nombre_clean
+                        ] = time.time()
+                        if nuevo_urgente:
+                            estado_global["urgentes_activos"].add(nombre_clean)
+                        estado_global["completados"].discard(nombre_clean)
+                        estado_global["descartar_celebracion"] = False
+                        disparar_sync()
+                        st.toast(f"{nombre_clean} agregado")
+                        st.rerun()
+
+                st.markdown("#### Notas Activas")
+                if notas_filtradas:
+                    for idx_n, texto_n in enumerate(
+                        estado_global["notas_tablero"]
+                    ):
+                        if texto_n.strip():
+                            cn1, cn2 = st.columns([0.80, 0.20])
+                            with cn1:
+                                st.markdown(
+                                    f"<div style='background:#121827; padding:6px 10px; border-radius:8px; color:#f8fafc; font-weight:800; font-size:12px;'>{texto_n}</div>",
+                                    unsafe_allow_html=True,
+                                )
+                            with cn2:
+                                if st.button(
+                                    "ELIMINAR",
+                                    key=f"del_nota_{idx_n}",
+                                    use_container_width=True,
+                                ):
+                                    estado_global["notas_tablero"].pop(idx_n)
+                                    disparar_sync()
+                                    st.rerun()
+                else:
+                    st.info("Sin notas activas.")
+
+            with c_tb2:
+                st.markdown("#### Días de Entrega Activos")
+                dias_act_actuales = estado_global.get(
+                    "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
+                )
+                cols_d1 = st.columns(4)
+                cols_d2 = st.columns(3)
+                for idx_d, nombre_d in enumerate(TODOS_LOS_DIAS_SEMANA):
+                    with (cols_d1[idx_d] if idx_d < 4 else cols_d2[idx_d - 4]):
+                        st.checkbox(
+                            ABREV_DIAS[nombre_d],
+                            value=(nombre_d in dias_act_actuales),
+                            key=f"chk_dia_activo_{nombre_d}",
+                            on_change=toggle_dia_activo_callback,
+                            args=(nombre_d,),
+                        )
+
+                st.markdown("#### Columnas en Tablero")
+                cols_seleccionadas = st.slider(
+                    "Columnas:",
+                    min_value=1,
+                    max_value=6,
+                    value=int(estado_global["num_columnas"]),
+                )
+                if cols_seleccionadas != estado_global["num_columnas"]:
+                    estado_global["num_columnas"] = cols_seleccionadas
+                    config_guardada["num_columnas"] = cols_seleccionadas
+                    guardar_configuracion_sistema(config_guardada)
+                    disparar_sync(guardar_disco=False)
+                    st.rerun()
+
+                st.markdown("#### Sonido Nuevo Pedido")
+                st.checkbox(
+                    "Sonar alerta en nueva orden",
+                    value=estado_global.get("sonido_nuevo_ticket", True),
+                    key="chk_sonido_nuevo_ticket",
+                    on_change=toggle_sonido_callback,
+                )
+
+        # TAB 4: SISTEMA Y EQUIPO
+        with tab_aj_sistema:
+            c_s1, c_s2 = st.columns([0.45, 0.55])
+            with c_s1:
+                st.markdown("#### PIN Pagos")
+                with st.form("form_cambiar_pin_pagos", clear_on_submit=True):
+                    nuevo_pin_val = st.text_input(
+                        "Nuevo PIN:", type="password", placeholder="••••"
+                    )
+                    if st.form_submit_button(
+                        "ACTUALIZAR PIN", use_container_width=True
+                    ):
+                        pin_clean = str(nuevo_pin_val).strip()
+                        if len(pin_clean) >= 4:
+                            estado_global["pin_admin_pagos"] = pin_clean
+                            config_guardada["pin_admin_pagos"] = pin_clean
+                            guardar_configuracion_sistema(config_guardada)
+                            st.session_state.pagos_admin_desbloqueado = False
+                            st.toast("PIN actualizado")
+                            st.rerun()
+                        else:
+                            st.error("Mínimo 4 caracteres.")
+
+                st.markdown("#### Acciones")
+                st.markdown(
+                    '<div class="btn-ajustes-azul-anchor"></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button("BORRAR TODO", use_container_width=True):
+                    borrar_todo()
+                    st.rerun()
+                st.markdown(
+                    "<div style='height: 6px;'></div>", unsafe_allow_html=True
+                )
+                st.markdown(
+                    '<div class="btn-ajustes-azul-anchor"></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button("RESTAURAR", use_container_width=True):
+                    restaurar_estado()
+                    st.rerun()
+
+            with c_s2:
+                st.markdown("#### Colaboradores")
+                with st.form("form_colaboradores"):
+                    nuevos_nombres = []
+                    cols_c = st.columns(3)
+                    for i in range(st.session_state.num_campos_colab):
+                        valor_actual = (
+                            estado_global["colaboradores"][i]
+                            if i < len(estado_global["colaboradores"])
+                            else ""
+                        )
+                        with cols_c[i % 3]:
+                            nombre_input = st.text_input(
+                                f"Colaborador {i + 1}",
+                                value=valor_actual,
+                                key=f"colab_input_{i}",
+                            )
+                            if nombre_input.strip():
+                                nuevos_nombres.append(
+                                    nombre_input.strip().upper()
+                                )
+                    b1, b2 = st.columns(2)
+                    with b1:
+                        if st.form_submit_button(
+                            "GUARDAR EQUIPO", use_container_width=True
+                        ):
+                            estado_global["colaboradores"] = nuevos_nombres
+                            config_guardada["colaboradores"] = nuevos_nombres
+                            guardar_configuracion_sistema(config_guardada)
+                            disparar_sync(guardar_disco=False)
+                            st.toast("Guardado")
+                            st.rerun()
+                    with b2:
+                        if st.form_submit_button(
+                            "+ AGREGAR ESPACIO", use_container_width=True
+                        ):
+                            st.session_state.num_campos_colab += 3
+                            st.rerun()
+
+    # SECCIÓN 3: TABLERO DE PRODUCCIÓN
+    else:
+        if conteo_productos:
+            todos_terminados = (piezas_pendientes == 0) and (
+                len(conteo_productos) > 0
+            )
+            if todos_terminados and not estado_global.get(
+                "descartar_celebracion", False
+            ):
+                st.markdown(
+                    '<div class="full-screen-celebracion">'
+                    '<h2 style="color: #facc15; font-weight: 900; font-size: 20px; margin: 0 0 6px 0;">¡PRODUCCIÓN COMPLETADA!</h2>'
+                    '<p style="color: #e2e8f0; font-weight: 700; font-size: 13.5px; margin: 0;">Todo el trabajo de hoy ha sido terminado.</p>'
+                    '</div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    "VER TABLERO", use_container_width=True, type="primary"
+                ):
+                    estado_global["descartar_celebracion"] = True
+                    disparar_sync()
+                    st.rerun()
+            else:
+                productos_ordenados = sorted(
+                    conteo_productos.items(),
+                    key=lambda item: (
+                        2
+                        if item[0] in estado_global["completados"]
+                        else (0 if item[0] in urgentes_activos else 1),
+                        normalizar_texto_orden(item[0]),
+                    ),
+                )
+                num_cols = int(estado_global["num_columnas"])
+                cols = st.columns(num_cols)
+
+                for i, (prod, cant_total) in enumerate(productos_ordenados):
+                    col_actual = cols[i % num_cols]
+                    es_completado = prod in estado_global["completados"]
+                    es_infinito = prod in infinitos_activos
+                    es_urgente = prod in urgentes_activos
+                    colab_asignado = estado_global[
+                        "asignaciones_productos"
+                    ].get(prod)
+                    tiempo_creacion = estado_global[
+                        "tiempos_creacion_manual"
+                    ].get(prod, 0)
+                    es_nuevo_azul = (
+                        ahora_epoch - tiempo_creacion < 30
+                    ) and not es_completado
+
+                    cant_mostrar = (
+                        "∞"
+                        if es_infinito
+                        else (
+                            cant_total
+                            if es_completado
+                            else cant_total
+                            - estado_global["cantidades_al_completar"].get(
+                                prod, 0
+                            )
+                        )
+                    )
+                    if es_completado:
+                        clase_tarjeta, texto_boton_estado = (
+                            "card-master-completado",
+                            "✓ LISTO",
+                        )
+                    elif es_nuevo_azul:
+                        clase_tarjeta, texto_boton_estado = (
+                            "card-master-nuevo-azul anim-azul-nuevo",
+                            "TERMINAR",
+                        )
+                    elif es_urgente:
+                        clase_tarjeta, texto_boton_estado = (
+                            "card-master-urgente",
+                            "TERMINAR",
+                        )
+                    elif colab_asignado:
+                        clase_tarjeta, texto_boton_estado = (
+                            "card-master-asignado",
+                            "TERMINAR",
+                        )
+                    else:
+                        clase_tarjeta, texto_boton_estado = (
+                            "card-master-pendiente",
+                            "TERMINAR",
+                        )
+
+                    html_colab_asignado = (
+                        f'<div class="colab-asignado-txt">{colab_asignado}</div>'
+                        if colab_asignado
+                        else ""
+                    )
+                    with col_actual:
+                        st.markdown(
+                            f'<div class="card-master-container {clase_tarjeta}"><div class="card-content-top"><div class="card-master-title" title="{prod}">{prod}</div><div class="card-master-num">{cant_mostrar}</div></div>{html_colab_asignado}</div>',
+                            unsafe_allow_html=True,
+                        )
+                        c_btn1, c_btn2 = st.columns([0.48, 0.52])
+                        with c_btn1:
+                            st.markdown(
+                                '<div class="tablero-estado-btn-anchor"></div>',
+                                unsafe_allow_html=True,
+                            )
+                            if st.button(
+                                texto_boton_estado,
+                                key=f"btn_prod_{prod}",
+                                use_container_width=True,
+                            ):
+                                alternar_estado(prod, cant_mostrar)
+                                st.rerun()
+                        with c_btn2:
+                            opciones_colab = ["NINGUNO"] + estado_global[
+                                "colaboradores"
+                            ]
+                            if (
+                                colab_asignado
+                                and colab_asignado not in opciones_colab
+                            ):
+                                opciones_colab.append(colab_asignado)
+                            st.selectbox(
+                                f"Asignar {prod}",
+                                options=opciones_colab,
+                                index=opciones_colab.index(colab_asignado)
+                                if colab_asignado in opciones_colab
+                                else 0,
+                                key=f"select_asignar_{prod}",
+                                label_visibility="collapsed",
+                                on_change=asignar_colaborador_callback,
+                                args=(prod,),
+                            )
+                        st.markdown(
+                            "<div style='margin-bottom: 6px;'></div>",
+                            unsafe_allow_html=True,
+                        )
+        else:
+            st.markdown(
+                '<div style="text-align: center; padding: 30px 10px; color: #6b7280;"><h4 style="font-weight: 800; font-size: 14px; letter-spacing: 1px;">SIN ÓRDENES PENDIENTES</h4></div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown(
+        f'<div class="footer-piezas-bar">PIEZAS PROCESADAS HOY:<span class="num-tag">{piezas_completadas} / {piezas_totales}</span></div>',
+        unsafe_allow_html=True,
+    )
+
+
+renderizar_aplicacion()
