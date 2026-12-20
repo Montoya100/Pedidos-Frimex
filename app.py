@@ -2267,7 +2267,7 @@ st.markdown(
         margin-bottom: 6px; border: none !important; position: relative; overflow: hidden; box-shadow: none !important;
     }
     .progress-bar-bg { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: #1f2937; }
-    .progress-bar-fill { height: 100%; background: #15803d; box-shadow: none !important; transition: width 0.5s ease-in-out; border-radius: 0 2px 2px 0; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #ea580c 0%, #f97316 50%, #fb923c 100%); box-shadow: none !important; transition: width 0.5s ease-in-out; border-radius: 0 2px 2px 0; }
     .metric-inline { display: flex; align-items: center; gap: 5px; font-size: 10.5px !important; font-weight: 800 !important; color: #9ca3af; letter-spacing: 0.3px; text-transform: uppercase; }
     .metric-inline .val { font-family: 'JetBrains Mono', monospace !important; font-size: 14px !important; font-weight: 900 !important; color: #f87171; }
     .pct-avance { font-size: 10px !important; font-weight: 900 !important; color: #22c55e !important; letter-spacing: 0.5px; text-transform: uppercase; }
@@ -3618,7 +3618,12 @@ def renderizar_aplicacion():
                             "#dcfce7" if es_tarjeta_verde else "#e0f2fe"
                         )
 
-                        badge_modalidad_html = f'<span style="background: {bg_variante_tarjeta}; color: {txt_variante_tarjeta}; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900;">{tipo_entrega}</span>'
+                        icono_mod_svg = (
+                            '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>'
+                            if es_recoger_casa
+                            else '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+                        )
+                        badge_modalidad_html = f'<span style="background: {bg_variante_tarjeta}; color: {txt_variante_tarjeta}; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; gap: 4px;">{icono_mod_svg}<span>{tipo_entrega}</span></span>'
                         badge_codigo_html = (
                             f'<span style="background: {bg_variante_tarjeta}; color: #fef08a; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 900; font-family: JetBrains Mono, monospace;">COD: {codigo_cli_hdr}</span>'
                             if codigo_cli_hdr
@@ -5211,7 +5216,7 @@ def renderizar_aplicacion():
                             else ""
                         )
                         html_badge_terminado_corner = (
-                            f'<div style="font-size: 10px; font-weight: 900; color: #bbf7d0; background: rgba(21,128,61,0.55); padding: 1px 6px; border-radius: 6px; margin-top: 2px; text-align: right; display: inline-block;">✓ {cant_terminada_prev} listo</div>'
+                            f'<div style="font-size: 10px; font-weight: 900; color: #ffffff; background: rgba(255, 255, 255, 0.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.35); padding: 1px 7px; border-radius: 6px; margin-top: 2px; text-align: right; display: inline-block;">{cant_terminada_prev} listo</div>'
                             if cant_terminada_prev > 0
                             else ""
                         )
@@ -5264,9 +5269,9 @@ def renderizar_aplicacion():
                 if terminados_tablero:
                     st.markdown(
                         '<div style="display: flex; align-items: center; gap: 10px; margin: 18px 0 10px 0;">'
-                        '<div style="flex: 1; height: 2px; background: #15803d;"></div>'
-                        f'<span style="font-size: 12px; font-weight: 900; color: #22c55e; letter-spacing: 0.8px;">✓ TERMINADOS ({len(terminados_tablero)})</span>'
-                        '<div style="flex: 1; height: 2px; background: #15803d;"></div>'
+                        '<div style="flex: 1; border-top: 2px dotted #15803d;"></div>'
+                        f'<span style="font-size: 12px; font-weight: 900; color: #22c55e; letter-spacing: 0.8px;">TERMINADOS ({len(terminados_tablero)})</span>'
+                        '<div style="flex: 1; border-top: 2px dotted #15803d;"></div>'
                         '</div>',
                         unsafe_allow_html=True,
                     )
