@@ -22,7 +22,7 @@ SUPABASE_URL = st.secrets.get(
 SUPABASE_KEY = st.secrets.get(
     "SUPABASE_KEY", "sb_publishable_TmkCiYNAeyotsGA1flNNKA__SNtJPVX"
 )
-SUPABASE_TABLE = st.secrets.get("SUPABASE_TABLE", "CLIENTES")
+SUPABASE_TABLE = st.secrets.get("SUPABASE_TABLE", "clientes")
 
 HEADERS_SUPABASE = {
     "apikey": SUPABASE_KEY,
@@ -155,6 +155,58 @@ def eliminar_cliente_supabase(codigo):
         url = f"{SUPABASE_URL}/rest/v1/{SUPABASE_TABLE}?codigo_cliente=eq.{requests.utils.quote(cod_u)}"
         resp = requests.delete(url, headers=HEADERS_SUPABASE, timeout=5)
         return resp.status_code in (200, 204)
+    except Exception:
+        return False
+
+SUPABASE_PAGOS_TABLE = st.secrets.get("SUPABASE_PAGOS_TABLE", "adeudos_pagos")
+
+
+def cargar_pagos_supabase():
+    """Lee todos los adeudos y abonos desde Supabase."""
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return None
+    try:
+        url = f"{SUPABASE_URL}/rest/v1/{SUPABASE_PAGOS_TABLE}?select=*"
+        resp = requests.get(url, headers=HEADERS_SUPABASE, timeout=5)
+        if resp.status_code == 200:
+            rows = resp.json()
+            if isinstance(rows, list):
+                return rows
+    except Exception:
+        pass
+    return None
+
+
+def upsert_pago_supabase(
+    ticket_id,
+    folio="",
+    cliente="",
+    codigo_cliente="",
+    dia_entrega="",
+    monto_total=0.0,
+    abonado=0.0,
+    pagado=False,
+):
+    """Guarda o actualiza el estado de adeudo/abono de un ticket en Supabase."""
+    if not SUPABASE_URL or not SUPABASE_KEY or not ticket_id:
+        return False
+    try:
+        url = f"{SUPABASE_URL}/rest/v1/{SUPABASE_PAGOS_TABLE}?on_conflict=ticket_id"
+        headers_up = dict(HEADERS_SUPABASE)
+        headers_up["Prefer"] = "resolution=merge-duplicates,return=representation"
+        payload = {
+            "ticket_id": str(ticket_id),
+            "folio": str(folio or ""),
+            "cliente": str(cliente or "").strip().upper(),
+            "codigo_cliente": str(codigo_cliente or "").strip().upper(),
+            "dia_entrega": str(dia_entrega or "").strip().upper(),
+            "monto_total": float(monto_total or 0.0),
+            "abonado": float(abonado or 0.0),
+            "pagado": bool(pagado),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        resp = requests.post(url, headers=headers_up, json=payload, timeout=5)
+        return resp.status_code in (200, 201, 204)
     except Exception:
         return False
 
@@ -412,6 +464,26 @@ def obtener_estado_global():
     cols_saved = int(config_guardada.get("num_columnas", 5))
     cols_saved = max(1, min(6, cols_saved))
 
+    pagos_ruta_init = set(op.get("pagos_ruta_tickets", []))
+    abonos_ruta_init = dict(op.get("abonos_ruta_tickets", {}))
+    montos_manuales_init = dict(op.get("montos_manuales_tickets", {}))
+    rows_pagos_sb = cargar_pagos_supabase()
+    if rows_pagos_sb:
+        for rp in rows_pagos_sb:
+            tid_rp = str(rp.get("ticket_id", "")).strip()
+            if not tid_rp:
+                continue
+            if rp.get("pagado"):
+                pagos_ruta_init.add(tid_rp)
+            else:
+                pagos_ruta_init.discard(tid_rp)
+            ab_val = float(rp.get("abonado") or 0.0)
+            if ab_val > 0:
+                abonos_ruta_init[tid_rp] = ab_val
+            mt_val = float(rp.get("monto_total") or 0.0)
+            if mt_val > 0 and tid_rp not in montos_manuales_init:
+                montos_manuales_init[tid_rp] = mt_val
+
     return {
         "_lock": threading.Lock(),
         "completados": set(op.get("completados", [])),
@@ -428,9 +500,9 @@ def obtener_estado_global():
         ),
         "codigos_clientes_tickets": op.get("codigos_clientes_tickets", {}),
         "entregas_ruta_tickets": set(op.get("entregas_ruta_tickets", [])),
-        "pagos_ruta_tickets": set(op.get("pagos_ruta_tickets", [])),
-        "abonos_ruta_tickets": op.get("abonos_ruta_tickets", {}),
-        "montos_manuales_tickets": op.get("montos_manuales_tickets", {}),
+        "pagos_ruta_tickets": pagos_ruta_init,
+        "abonos_ruta_tickets": abonos_ruta_init,
+        "montos_manuales_tickets": montos_manuales_init,
         "orden_ruta_tickets": op.get("orden_ruta_tickets", []),
         "colaboradores": config_guardada.get(
             "colaboradores",
@@ -1878,10 +1950,21 @@ def procesar_escaneo_paquete(
 def alternar_pago_ruta(ticket_id):
     if ticket_id in estado_global["pagos_ruta_tickets"]:
         estado_global["pagos_ruta_tickets"].discard(ticket_id)
+        esta_pagado = False
         st.toast("Marcado como PAGO PENDIENTE")
     else:
         estado_global["pagos_ruta_tickets"].add(ticket_id)
+        esta_pagado = True
         st.toast("Pedido marcado como PAGADO")
+    upsert_pago_supabase(
+        ticket_id=ticket_id,
+        cliente=estado_global["titulos_personalizados_tickets"].get(ticket_id, ""),
+        codigo_cliente=estado_global["codigos_clientes_tickets"].get(ticket_id, ""),
+        dia_entrega=estado_global["dias_entrega_tickets"].get(ticket_id, ""),
+        monto_total=float(estado_global["montos_manuales_tickets"].get(ticket_id, 0.0) or 0.0),
+        abonado=float(estado_global["abonos_ruta_tickets"].get(ticket_id, 0.0) or 0.0),
+        pagado=esta_pagado,
+    )
     disparar_sync()
 
 
@@ -1895,8 +1978,10 @@ def registrar_abono_ticket(ticket_id, monto_abono, monto_total_pedido):
     nuevo_abono_acumulado = round(abono_previo + float(monto_abono), 2)
     estado_global["abonos_ruta_tickets"][ticket_id] = nuevo_abono_acumulado
 
+    esta_pagado = False
     if monto_total_pedido > 0 and nuevo_abono_acumulado >= monto_total_pedido:
         estado_global["pagos_ruta_tickets"].add(ticket_id)
+        esta_pagado = True
         st.toast("¡Liquidado! Pedido marcado como PAGADO")
     else:
         estado_global["pagos_ruta_tickets"].discard(ticket_id)
@@ -1907,12 +1992,30 @@ def registrar_abono_ticket(ticket_id, monto_abono, monto_total_pedido):
             st.toast(
                 f"Abono acumulado de ${nuevo_abono_acumulado:,.2f} registrado"
             )
+    upsert_pago_supabase(
+        ticket_id=ticket_id,
+        cliente=estado_global["titulos_personalizados_tickets"].get(ticket_id, ""),
+        codigo_cliente=estado_global["codigos_clientes_tickets"].get(ticket_id, ""),
+        dia_entrega=estado_global["dias_entrega_tickets"].get(ticket_id, ""),
+        monto_total=float(monto_total_pedido or 0.0),
+        abonado=float(nuevo_abono_acumulado),
+        pagado=esta_pagado,
+    )
     disparar_sync()
 
 
 def limpiar_abonos_ticket(ticket_id):
     estado_global["abonos_ruta_tickets"].pop(ticket_id, None)
     estado_global["pagos_ruta_tickets"].discard(ticket_id)
+    upsert_pago_supabase(
+        ticket_id=ticket_id,
+        cliente=estado_global["titulos_personalizados_tickets"].get(ticket_id, ""),
+        codigo_cliente=estado_global["codigos_clientes_tickets"].get(ticket_id, ""),
+        dia_entrega=estado_global["dias_entrega_tickets"].get(ticket_id, ""),
+        monto_total=float(estado_global["montos_manuales_tickets"].get(ticket_id, 0.0) or 0.0),
+        abonado=0.0,
+        pagado=False,
+    )
     disparar_sync()
     st.toast("Abonos reiniciados a $0.00")
 
@@ -3531,6 +3634,32 @@ def renderizar_aplicacion():
                             if es_fijado
                             else ""
                         )
+                        conteo_mismo_cliente = sum(
+                            1
+                            for _r_chk, _tid_chk in (
+                                tickets_pendientes_lista + tickets_completados_lista
+                            )
+                            if (
+                                (
+                                    codigo_cli_hdr
+                                    and estado_global["codigos_clientes_tickets"].get(_tid_chk, "") == codigo_cli_hdr
+                                )
+                                or (
+                                    titulo_principal
+                                    and not titulo_principal.startswith("PEDIDO #")
+                                    and (
+                                        estado_global["titulos_personalizados_tickets"].get(_tid_chk, "")
+                                        or (_r_chk.get("customer_name") or "").strip().upper()
+                                    )
+                                    == titulo_principal
+                                )
+                            )
+                        )
+                        badge_multi_pedido_html = (
+                            f'<span style="background: #a855f7; color: #ffffff; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 900;">{conteo_mismo_cliente} PEDIDOS</span>'
+                            if conteo_mismo_cliente > 1
+                            else ""
+                        )
                         texto_badge_paq = (
                             f"EN CAMIONETA {num_paquetes_cargados}/{num_paquetes}"
                             if num_paquetes_cargados > 0
@@ -3626,7 +3755,7 @@ def renderizar_aplicacion():
                             f'<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">'
                             f'<div><div style="font-weight: 900; color: #ffffff; font-size: 18px; text-transform: uppercase;">{titulo_principal}</div>'
                             f'<div style="font-weight: 700; color: #f8fafc; font-size: 11px; margin-top: 3px;">{sub_detalle} · {hora_ticket}</div>{nota_banner_html}</div>'
-                            f'<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_fijado_html}{badge_codigo_html}{badge_manual_html}{badge_paquetes_html}{badge_progreso_html}{badge_modalidad_html}</div>'
+                            f'<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_fijado_html}{badge_multi_pedido_html}{badge_codigo_html}{badge_manual_html}{badge_paquetes_html}{badge_progreso_html}{badge_modalidad_html}</div>'
                             f'</div></div>{capsula_html}</div>'
                         )
 
@@ -5068,9 +5197,19 @@ def renderizar_aplicacion():
                         if colab_asignado
                         else ""
                     )
+                    cant_terminada_prev = (
+                        estado_global["cantidades_al_completar"].get(prod, 0)
+                        if (not es_completado and not es_infinito)
+                        else 0
+                    )
+                    html_badge_terminado_corner = (
+                        f'<div style="font-size: 10px; font-weight: 900; color: #bbf7d0; background: rgba(21,128,61,0.55); padding: 1px 6px; border-radius: 6px; margin-top: 2px; text-align: right; display: inline-block;">✓ {cant_terminada_prev} listo</div>'
+                        if cant_terminada_prev > 0
+                        else ""
+                    )
                     with col_actual:
                         st.markdown(
-                            f'<div class="card-master-container {clase_tarjeta}"><div class="card-content-top"><div class="card-master-title" title="{prod}">{prod}</div><div class="card-master-num">{cant_mostrar}</div></div>{html_colab_asignado}</div>',
+                            f'<div class="card-master-container {clase_tarjeta}"><div class="card-content-top"><div class="card-master-title" title="{prod}">{prod}</div><div style="display:flex; flex-direction:column; align-items:flex-end; justify-content:center;"><div class="card-master-num">{cant_mostrar}</div>{html_badge_terminado_corner}</div></div>{html_colab_asignado}</div>',
                             unsafe_allow_html=True,
                         )
                         c_btn1, c_btn2 = st.columns([0.48, 0.52])
