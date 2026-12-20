@@ -22,7 +22,7 @@ SUPABASE_URL = st.secrets.get(
 SUPABASE_KEY = st.secrets.get(
     "SUPABASE_KEY", "sb_publishable_TmkCiYNAeyotsGA1flNNKA__SNtJPVX"
 )
-SUPABASE_TABLE = st.secrets.get("SUPABASE_TABLE", "clientes")
+SUPABASE_TABLE = st.secrets.get("SUPABASE_TABLE", "CLIENTES")
 
 HEADERS_SUPABASE = {
     "apikey": SUPABASE_KEY,
