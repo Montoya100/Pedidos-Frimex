@@ -1276,12 +1276,15 @@ def mostrar_popup_etiqueta_bluetooth(
             }}
             try {{
                 stEl.innerText = 'Buscando impresora...';
+                stEl.style.color = '#7dd3fc';
                 const opts = {{
                     acceptAllDevices: true,
                     optionalServices: [
                         '000018f0-0000-1000-8000-00805f9b34fb',
                         'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-                        '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+                        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+                        '0000fee7-0000-1000-8000-00805f9b34fb',
+                        '0000ff00-0000-1000-8000-00805f9b34fb'
                     ]
                 }};
                 const device = await navigator.bluetooth.requestDevice(opts);
@@ -1300,11 +1303,12 @@ def mostrar_popup_etiqueta_bluetooth(
                     if (writeChar) break;
                 }}
                 if (!writeChar) {{
-                    stEl.innerText = 'No se encontró canal de escritura BT';
+                    stEl.innerText = 'Conectada a ' + (device.name || 'Impresora') + ', pero sin canal de escritura BLE';
+                    stEl.style.color = '#fca5a5';
                     return;
                 }}
                 const bytes = escposEtiqueta40x30(DATA);
-                const chunk = 100;
+                const chunk = 100; // Si se corta o no imprime, bajar a 20
                 for (let i = 0; i < bytes.length; i += chunk) {{
                     const slice = bytes.slice(i, i + chunk);
                     if (writeChar.properties.writeWithoutResponse) {{
@@ -1312,6 +1316,7 @@ def mostrar_popup_etiqueta_bluetooth(
                     }} else {{
                         await writeChar.writeValue(slice);
                     }}
+                    await new Promise(r => setTimeout(r, 30));
                 }}
                 stEl.innerText = 'Etiqueta 40×30 mm enviada a ' + (device.name || 'Impresora');
                 stEl.style.color = '#4ade80';
@@ -5392,12 +5397,15 @@ def renderizar_aplicacion():
                             }}
                             try {{
                                 st.innerText = 'Buscando dispositivos...';
+                                st.style.color = '#7dd3fc';
                                 const device = await navigator.bluetooth.requestDevice({{
                                     acceptAllDevices: true,
                                     optionalServices: [
                                         '000018f0-0000-1000-8000-00805f9b34fb',
                                         'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-                                        '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+                                        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+                                        '0000fee7-0000-1000-8000-00805f9b34fb',
+                                        '0000ff00-0000-1000-8000-00805f9b34fb'
                                     ]
                                 }});
                                 st.innerText = 'Conectando a ' + (device.name || 'Impresora') + '...';
@@ -5415,7 +5423,8 @@ def renderizar_aplicacion():
                                     if (writeChar) break;
                                 }}
                                 if (!writeChar) {{
-                                    st.innerText = 'No se encontró característica de escritura';
+                                    st.innerText = 'Conectada a ' + (device.name || 'Impresora') + ', pero sin característica de escritura BLE';
+                                    st.style.color = '#fca5a5';
                                     return;
                                 }}
                                 const enc = new TextEncoder();
@@ -5431,13 +5440,15 @@ def renderizar_aplicacion():
                                 const out = new Uint8Array(total);
                                 let off = 0;
                                 chunks.forEach(a => {{ out.set(a, off); off += a.length; }});
-                                for (let i = 0; i < out.length; i += 100) {{
-                                    const slice = out.slice(i, i + 100);
+                                const chunkSize = 100; // Si se corta o no imprime, bajar a 20
+                                for (let i = 0; i < out.length; i += chunkSize) {{
+                                    const slice = out.slice(i, i + chunkSize);
                                     if (writeChar.properties.writeWithoutResponse) {{
                                         await writeChar.writeValueWithoutResponse(slice);
                                     }} else {{
                                         await writeChar.writeValue(slice);
                                     }}
+                                    await new Promise(r => setTimeout(r, 30));
                                 }}
                                 st.innerText = 'Prueba enviada a: ' + (device.name || 'Impresora');
                                 st.style.color = '#4ade80';
