@@ -440,6 +440,40 @@ def obtener_base64_imagen(ruta_imagen):
 
 LOGO_URL = obtener_base64_imagen("logo.png")
 
+def svg_icon(name, size=18, color="currentColor"):
+    paths = {
+        "clipboard": '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect>',
+        "truck": '<rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle>',
+        "card": '<rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line>',
+        "settings": '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
+        "users": '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+        "printer": '<polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect>',
+        "lock": '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>',
+        "note": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line>',
+        "clock": '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+        "check_circle": '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+        "calendar": '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+        "grid": '<rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>',
+        "bell": '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>',
+        "box": '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
+        "trash": '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path>',
+    }
+    p = paths.get(name, paths["clipboard"])
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+        f'viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2.2" '
+        f'stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle; margin-right:7px; flex-shrink:0;">{p}</svg>'
+    )
+
+
+def title_with_icon(texto, icon_name, size=18, color="#38bdf8", level="h3"):
+    return (
+        f'<{level} style="display:flex; align-items:center; gap:2px; margin:0 0 8px 0; '
+        f'font-weight:900; color:#f8fafc; letter-spacing:0.4px;">'
+        f'{svg_icon(icon_name, size=size, color=color)}<span>{texto}</span></{level}>'
+    )
+
+
 
 # 2. ESTADO GLOBAL
 @st.cache_resource
@@ -1093,7 +1127,12 @@ def mostrar_popup_etiqueta_bluetooth(
     hora_ticket,
     line_items,
 ):
-    codigo_barras_val = (codigo_cli or folio or ticket_id).strip().upper()
+    codigo_barras_val = str(codigo_cli or "").strip().upper()
+    if not codigo_barras_val:
+        cli_b_tmp = buscar_cliente_en_base(nombre=cliente)
+        codigo_barras_val = str(cli_b_tmp.get("codigo", "") if cli_b_tmp else "").strip().upper()
+    if not codigo_barras_val:
+        codigo_barras_val = str(folio or ticket_id).strip().upper()
     cliente_upper = str(cliente or "").strip().upper()
     logo_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
     impresora_guardada = estado_global.get("impresora_bt_nombre", "") or ""
@@ -3428,7 +3467,7 @@ def renderizar_aplicacion():
         if subtab_activa == "GESTION":
             col_gt_hdr, col_gt_scan = st.columns([0.62, 0.38])
             with col_gt_hdr:
-                st.markdown("### PEDIDOS")
+                st.markdown(title_with_icon("PEDIDOS", "clipboard", size=20, color="#38bdf8", level="h3"), unsafe_allow_html=True)
             with col_gt_scan:
                 if st.button(
                     "ESCÁNER",
@@ -4419,7 +4458,7 @@ def renderizar_aplicacion():
                                         st.rerun()
 
                     if tickets_pendientes_lista:
-                        st.markdown("#### Pendientes")
+                        st.markdown(title_with_icon("PENDIENTES", "clock", size=17, color="#f87171", level="h4"), unsafe_allow_html=True)
                         for recibo, ticket_id in tickets_pendientes_lista:
                             renderizar_bloque_ticket(
                                 recibo, ticket_id, completado=False
@@ -4432,7 +4471,7 @@ def renderizar_aplicacion():
                             "No hay pedidos que coincidan con el filtro seleccionado."
                         )
 
-                    st.markdown("#### Agregar Nota")
+                    st.markdown(title_with_icon("AGREGAR NOTA", "note", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
                     with st.form(
                         "form_nota_rapida_tickets", clear_on_submit=True
                     ):
@@ -4452,7 +4491,7 @@ def renderizar_aplicacion():
 
                     if tickets_completados_lista:
                         st.markdown("---")
-                        st.markdown("#### COMPLETADOS")
+                        st.markdown(title_with_icon("COMPLETADOS", "check_circle", size=17, color="#22c55e", level="h4"), unsafe_allow_html=True)
                         for recibo, ticket_id in tickets_completados_lista:
                             renderizar_bloque_ticket(
                                 recibo, ticket_id, completado=True
@@ -4471,7 +4510,7 @@ def renderizar_aplicacion():
         elif subtab_activa == "RUTA":
             fecha_hoy_rep = ahora_mexico.strftime("%d/%m/%Y")
             st.markdown(
-                f'<div class="pro-section-banner"><h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc;">RUTA DE ENTREGA · {fecha_hoy_rep}</h3></div>',
+                f'<div class="pro-section-banner"><h3 style="display:flex; align-items:center; margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc;">{svg_icon("truck", size=20, color="#60a5fa")}<span>RUTA DE ENTREGA · {fecha_hoy_rep}</span></h3></div>',
                 unsafe_allow_html=True,
             )
 
@@ -4743,7 +4782,7 @@ def renderizar_aplicacion():
         elif subtab_activa == "PAGOS":
             if not st.session_state.get("pagos_admin_desbloqueado", False):
                 st.markdown(
-                    '<div class="admin-lock-box"><h3 style="margin:0; font-size:17px; font-weight:900; color:#f8fafc;">ACCESO RESTRINGIDO</h3></div>',
+                    '<div class="admin-lock-box"><h3 style="display:flex; align-items:center; justify-content:center; margin:0; font-size:17px; font-weight:900; color:#f8fafc;">{svg_icon("lock", size=19, color="#fbbf24")}<span>ACCESO RESTRINGIDO</span></h3></div>',
                     unsafe_allow_html=True,
                 )
                 _, col_pin_mid, _ = st.columns([0.22, 0.56, 0.22])
@@ -4770,7 +4809,7 @@ def renderizar_aplicacion():
                 col_hdr_p1, col_hdr_p2 = st.columns([0.74, 0.26])
                 with col_hdr_p1:
                     st.markdown(
-                        '<div class="pro-section-banner" style="margin-bottom:8px;"><h3 style="margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc;">PAGOS Y ABONOS</h3></div>',
+                        '<div class="pro-section-banner" style="margin-bottom:8px;"><h3 style="display:flex; align-items:center; margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc;">{svg_icon("card", size=20, color="#60a5fa")}<span>PAGOS Y ABONOS</span></h3></div>',
                         unsafe_allow_html=True,
                     )
                 with col_hdr_p2:
@@ -4802,7 +4841,7 @@ def renderizar_aplicacion():
                     )
 
                     if pendientes_cobro:
-                        st.markdown("#### POR COBRAR")
+                        st.markdown(title_with_icon("POR COBRAR", "card", size=17, color="#f87171", level="h4"), unsafe_allow_html=True)
                         for ped_c in pendientes_cobro:
                             tid_c = ped_c["ticket_id"]
                             monto_tot_c = ped_c["monto"]
@@ -4865,7 +4904,7 @@ def renderizar_aplicacion():
 
                     if ya_cobrados:
                         st.markdown("---")
-                        st.markdown("#### PAGADOS")
+                        st.markdown(title_with_icon("PAGADOS", "check_circle", size=17, color="#22c55e", level="h4"), unsafe_allow_html=True)
                         for ped_ok in ya_cobrados:
                             tid_ok = ped_ok["ticket_id"]
                             st.markdown(
@@ -4884,7 +4923,7 @@ def renderizar_aplicacion():
 
     # SECCIÓN 2: AJUSTES ORDENADOS CON PESTAÑAS Y SUPABASE
     elif st.session_state.vista_local == "AJUSTES":
-        st.markdown("### AJUSTES")
+        st.markdown(title_with_icon("AJUSTES", "settings", size=20, color="#38bdf8", level="h3"), unsafe_allow_html=True)
 
         tab_aj_pedido, tab_aj_clientes, tab_aj_tablero, tab_aj_impresora, tab_aj_sistema = (
             st.tabs([
@@ -5068,7 +5107,7 @@ def renderizar_aplicacion():
         with tab_aj_clientes:
             col_sb1, col_sb2, col_sb3 = st.columns([0.50, 0.25, 0.25])
             with col_sb1:
-                st.markdown("#### Clientes en Supabase")
+                st.markdown(title_with_icon("CLIENTES EN SUPABASE", "users", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
             with col_sb2:
                 if st.button("REFRESCAR", key="btn_refrescar_sb_tab", type="primary", use_container_width=True):
                     res_sb = cargar_clientes_supabase()
@@ -5151,7 +5190,7 @@ def renderizar_aplicacion():
         with tab_aj_tablero:
             c_tb1, c_tb2 = st.columns([0.50, 0.50])
             with c_tb1:
-                st.markdown("#### Producto Directo en Tablero")
+                st.markdown(title_with_icon("PRODUCTO DIRECTO EN TABLERO", "box", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
                 with st.form("form_manual", clear_on_submit=True):
                     prod_manual = st.text_input("Producto:")
                     cant_manual = st.number_input(
@@ -5205,7 +5244,7 @@ def renderizar_aplicacion():
                         st.toast(f"{nombre_clean} agregado")
                         st.rerun()
 
-                st.markdown("#### Notas Activas")
+                st.markdown(title_with_icon("NOTAS ACTIVAS", "note", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
                 if notas_filtradas:
                     for idx_n, texto_n in enumerate(
                         estado_global["notas_tablero"]
@@ -5230,7 +5269,7 @@ def renderizar_aplicacion():
                     st.info("Sin notas activas.")
 
             with c_tb2:
-                st.markdown("#### Días de Entrega Activos")
+                st.markdown(title_with_icon("DÍAS DE ENTREGA ACTIVOS", "calendar", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
                 dias_act_actuales = estado_global.get(
                     "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
                 )
@@ -5246,7 +5285,7 @@ def renderizar_aplicacion():
                             args=(nombre_d,),
                         )
 
-                st.markdown("#### Columnas en Tablero")
+                st.markdown(title_with_icon("COLUMNAS EN TABLERO", "grid", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
                 cols_seleccionadas = st.slider(
                     "Columnas:",
                     min_value=1,
@@ -5260,7 +5299,7 @@ def renderizar_aplicacion():
                     disparar_sync(guardar_disco=False)
                     st.rerun()
 
-                st.markdown("#### Sonido Nuevo Pedido")
+                st.markdown(title_with_icon("SONIDO NUEVO PEDIDO", "bell", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
                 st.checkbox(
                     "Sonar alerta en nueva orden",
                     value=estado_global.get("sonido_nuevo_ticket", True),
@@ -5270,7 +5309,7 @@ def renderizar_aplicacion():
 
         # TAB IMPRESORA: CONFIGURACIÓN Y PRUEBA DE IMPRESIÓN 40×30 MM
         with tab_aj_impresora:
-            st.markdown("#### Impresora Bluetooth (Etiqueta 40×30 mm)")
+            st.markdown(title_with_icon("IMPRESORA BLUETOOTH (ETIQUETA 40×30 MM)", "printer", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
             col_imp1, col_imp2 = st.columns([0.52, 0.48])
             with col_imp1:
                 with st.form("form_guardar_impresora_bt"):
@@ -5417,7 +5456,7 @@ def renderizar_aplicacion():
         with tab_aj_sistema:
             c_s1, c_s2 = st.columns([0.45, 0.55])
             with c_s1:
-                st.markdown("#### PIN Pagos")
+                st.markdown(title_with_icon("PIN PAGOS", "lock", size=17, color="#fbbf24", level="h4"), unsafe_allow_html=True)
                 with st.form("form_cambiar_pin_pagos", clear_on_submit=True):
                     nuevo_pin_val = st.text_input(
                         "Nuevo PIN:", type="password", placeholder="••••"
@@ -5436,7 +5475,7 @@ def renderizar_aplicacion():
                         else:
                             st.error("Mínimo 4 caracteres.")
 
-                st.markdown("#### Acciones")
+                st.markdown(title_with_icon("ACCIONES", "trash", size=17, color="#f87171", level="h4"), unsafe_allow_html=True)
                 st.markdown(
                     '<div class="btn-ajustes-azul-anchor"></div>',
                     unsafe_allow_html=True,
@@ -5456,7 +5495,7 @@ def renderizar_aplicacion():
                     st.rerun()
 
             with c_s2:
-                st.markdown("#### Colaboradores")
+                st.markdown(title_with_icon("COLABORADORES", "users", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
                 with st.form("form_colaboradores"):
                     nuevos_nombres = []
                     cols_c = st.columns(3)
