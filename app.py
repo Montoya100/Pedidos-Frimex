@@ -1135,22 +1135,18 @@ def mostrar_popup_etiqueta_bluetooth(
         codigo_barras_val = str(folio or ticket_id).strip().upper()
 
     cliente_upper = str(cliente or "").strip().upper()
+    if not cliente_upper:
+        cliente_upper = str(codigo_barras_val or "CLIENTE").strip().upper()
+
     logo_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
 
     payload_js = json.dumps(
         {
             "cliente": cliente_upper,
             "codigo": codigo_barras_val,
+            "logo": logo_src,
         },
         ensure_ascii=False,
-    )
-
-    logo_img_tag = (
-        f'<img id="lbl-logo" src="{logo_src}" alt="LOGO" '
-        f'style="max-height:24px; max-width:110px; object-fit:contain; '
-        f'filter:grayscale(100%) contrast(220%); background:#ffffff;" />'
-        if logo_src
-        else '<div style="font-size:11px; font-weight:900; letter-spacing:0.6px; color:#000000;">MOSTACHO</div>'
     )
 
     html_bt = f"""
@@ -1160,84 +1156,32 @@ def mostrar_popup_etiqueta_bluetooth(
     <meta charset="utf-8">
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <style>
-        * {{ box-sizing: border-box; font-family: 'Arial', 'Helvetica', sans-serif; }}
+        * {{ box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }}
         html, body {{
             margin: 0;
-            padding: 6px;
+            padding: 8px;
             background: #ffffff;
             color: #000000;
+            text-align: center;
         }}
-        .preview-wrap {{
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin-bottom: 10px;
-            background: #ffffff;
-        }}
-        .label-40x30 {{
-            width: 40mm;
-            height: 30mm;
-            background: #ffffff !important;
-            color: #000000 !important;
+        .preview-box {{
+            display: inline-block;
             border: 1.5px solid #000000;
-            border-radius: 3px;
-            padding: 1.8mm 2mm 1.5mm 2mm;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: space-between;
-            text-align: center;
-            overflow: hidden;
-            transform: scale(1.75);
-            transform-origin: top center;
-            margin-bottom: 24mm;
-        }}
-        .lbl-top {{
-            width: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 22px;
+            border-radius: 4px;
             background: #ffffff;
+            padding: 4px;
+            margin-bottom: 10px;
         }}
-        .lbl-cli {{
-            width: 100%;
-            font-size: 10.5px;
-            font-weight: 900;
-            line-height: 1.08;
-            text-transform: uppercase;
-            text-align: center;
-            color: #000000;
-            background: #ffffff;
-            word-break: break-word;
-            overflow: hidden;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-        }}
-        .lbl-barcode-wrap {{
-            width: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: #ffffff;
-        }}
-        #barcode-img {{
-            max-width: 100%;
-            max-height: 34px;
-            height: auto;
+        #preview-img {{
+            width: 280px;
+            height: 210px;
             display: block;
             background: #ffffff;
-        }}
-        .btns {{
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            width: 100%;
+            image-rendering: pixelated;
         }}
         .btn-sys {{
             width: 100%;
-            padding: 11px;
+            padding: 12px;
             border-radius: 10px;
             border: none;
             background: #0077ed;
@@ -1248,92 +1192,214 @@ def mostrar_popup_etiqueta_bluetooth(
             letter-spacing: 0.4px;
             text-transform: uppercase;
         }}
+        .hint {{
+            margin-top: 6px;
+            font-size: 11px;
+            color: #475569;
+            font-weight: 700;
+        }}
         @media print {{
             @page {{ size: 40mm 30mm; margin: 0; }}
             html, body {{
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #ffffff !important;
-                color: #000000 !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
+                width: 40mm !important;
+                height: 30mm !important;
+                overflow: hidden !important;
             }}
-            .btns {{ display: none !important; }}
-            .preview-wrap {{ margin: 0 !important; padding: 0 !important; background: #ffffff !important; }}
-            .label-40x30 {{
-                transform: none !important;
+            .preview-box {{
                 border: none !important;
+                padding: 0 !important;
                 margin: 0 !important;
-                background: #ffffff !important;
-                color: #000000 !important;
+                border-radius: 0 !important;
+                display: block !important;
             }}
+            #preview-img {{
+                width: 40mm !important;
+                height: 30mm !important;
+                display: block !important;
+                object-fit: contain !important;
+            }}
+            .btn-sys, .hint {{ display: none !important; }}
         }}
     </style>
     </head>
     <body>
-        <div class="preview-wrap">
-            <div class="label-40x30" id="area-impresion">
-                <div class="lbl-top">{logo_img_tag}</div>
-                <div class="lbl-cli">{cliente_upper}</div>
-                <div class="lbl-barcode-wrap">
-                    <img id="barcode-img" alt="Código de barras" />
-                </div>
-            </div>
+        <div class="preview-box">
+            <img id="preview-img" alt="Vista previa de etiqueta" />
         </div>
-        <div class="btns">
-            <button type="button" class="btn-sys" onclick="imprimirEtiqueta()">Imprimir etiqueta</button>
-        </div>
+        <button type="button" class="btn-sys" onclick="imprimirEtiqueta()">Imprimir etiqueta</button>
+        <div class="hint" id="estado-render">Generando etiqueta en alta resolución...</div>
 
         <script>
         const DATA = {payload_js};
-        let barcodeListo = false;
+        let etiquetaLista = false;
 
-        function generarCodigoBarras() {{
-            try {{
-                if (typeof JsBarcode === "undefined") return false;
-                const canvas = document.createElement("canvas");
-                JsBarcode(canvas, String(DATA.codigo || "0000"), {{
-                    format: "CODE128",
-                    background: "#ffffff",
-                    lineColor: "#000000",
-                    width: 1.6,
-                    height: 26,
-                    displayValue: true,
-                    fontSize: 10,
-                    fontOptions: "bold",
-                    margin: 2
-                }});
-                const img = document.getElementById("barcode-img");
-                if (img) {{
-                    img.src = canvas.toDataURL("image/png");
-                }}
-                barcodeListo = true;
-                return true;
-            }} catch (e) {{
-                return false;
+        function ajustarTextoDosLineas(ctx, texto, maxWidth, fontSize) {{
+            const palabras = String(texto || "").trim().split(/\s+/).filter(Boolean);
+            ctx.font = `900 ${{fontSize}}px Arial, Helvetica, sans-serif`;
+            if (ctx.measureText(texto).width <= maxWidth) {{
+                return [texto];
             }}
+            const lineas = [];
+            let actual = "";
+            for (const p of palabras) {{
+                const prueba = actual ? actual + " " + p : p;
+                if (ctx.measureText(prueba).width <= maxWidth) {{
+                    actual = prueba;
+                }} else {{
+                    if (actual) lineas.push(actual);
+                    actual = p;
+                }}
+            }}
+            if (actual) lineas.push(actual);
+            if (lineas.length > 2) {{
+                return [lineas[0], lineas.slice(1).join(" ")];
+            }}
+            return lineas;
         }}
 
-        function intentarGenerar(reintentos) {{
-            if (generarCodigoBarras()) return;
-            if (reintentos > 0) {{
-                setTimeout(() => intentarGenerar(reintentos - 1), 150);
+        function dibujarEtiquetaCanvas(logoImg) {{
+            // 40x30 mm a ~300 DPI (alta nitidez para impresora térmica)
+            const W = 480;
+            const H = 360;
+            const canvas = document.createElement("canvas");
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext("2d");
+
+            // 1. Fondo 100% blanco sólido (cero transparencias -> cero recuadros negros)
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, W, H);
+
+            // 2. Logo arriba (o nombre de marca si no hay logo)
+            if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {{
+                const maxLW = 240;
+                const maxLH = 72;
+                const ratio = Math.min(maxLW / logoImg.naturalWidth, maxLH / logoImg.naturalHeight);
+                const dw = Math.round(logoImg.naturalWidth * ratio);
+                const dh = Math.round(logoImg.naturalHeight * ratio);
+                const dx = Math.round((W - dw) / 2);
+                const dy = 14;
+
+                // Dibujar logo en canvas temporal con fondo blanco para eliminar transparencias negras
+                const lCanvas = document.createElement("canvas");
+                lCanvas.width = dw;
+                lCanvas.height = dh;
+                const lCtx = lCanvas.getContext("2d");
+                lCtx.fillStyle = "#FFFFFF";
+                lCtx.fillRect(0, 0, dw, dh);
+                lCtx.drawImage(logoImg, 0, 0, dw, dh);
+
+                // Convertir a blanco y negro puro (umbral) para impresión térmica nítida
+                const imgData = lCtx.getImageData(0, 0, dw, dh);
+                const d = imgData.data;
+                for (let i = 0; i < d.length; i += 4) {{
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    const bw = lum < 185 ? 0 : 255;
+                    d[i] = bw; d[i + 1] = bw; d[i + 2] = bw; d[i + 3] = 255;
+                }}
+                lCtx.putImageData(imgData, 0, 0);
+                ctx.drawImage(lCanvas, dx, dy);
+            }} else {{
+                ctx.fillStyle = "#000000";
+                ctx.font = "900 32px Arial, Helvetica, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("MOSTACHO", W / 2, 46);
+            }}
+
+            // 3. Nombre del cliente en negro puro, grande y centrado
+            ctx.fillStyle = "#000000";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const maxTextW = W - 28;
+            let fontSize = 36;
+            let lineas = ajustarTextoDosLineas(ctx, DATA.cliente, maxTextW, fontSize);
+            while (fontSize > 22 && (lineas.length > 2 || lineas.some(l => ctx.measureText(l).width > maxTextW))) {{
+                fontSize -= 2;
+                lineas = ajustarTextoDosLineas(ctx, DATA.cliente, maxTextW, fontSize);
+            }}
+            ctx.font = `900 ${{fontSize}}px Arial, Helvetica, sans-serif`;
+            if (lineas.length === 1) {{
+                ctx.fillText(lineas[0], W / 2, 138);
+            }} else {{
+                ctx.fillText(lineas[0], W / 2, 118);
+                ctx.fillText(lineas[1], W / 2, 118 + fontSize + 4);
+            }}
+
+            // 4. Código de barras CODE128 en negro puro sobre blanco
+            if (typeof JsBarcode !== "undefined") {{
+                try {{
+                    const bcCanvas = document.createElement("canvas");
+                    JsBarcode(bcCanvas, String(DATA.codigo || "0000"), {{
+                        format: "CODE128",
+                        background: "#FFFFFF",
+                        lineColor: "#000000",
+                        width: 3,
+                        height: 110,
+                        displayValue: true,
+                        fontSize: 30,
+                        fontOptions: "bold",
+                        font: "Arial",
+                        margin: 6,
+                        textMargin: 4
+                    }});
+                    const maxBW = W - 24;
+                    const maxBH = 165;
+                    const bRatio = Math.min(maxBW / bcCanvas.width, maxBH / bcCanvas.height);
+                    const bw = Math.round(bcCanvas.width * bRatio);
+                    const bh = Math.round(bcCanvas.height * bRatio);
+                    const bx = Math.round((W - bw) / 2);
+                    const by = H - bh - 12;
+                    ctx.drawImage(bcCanvas, bx, by, bw, bh);
+                }} catch (e) {{}}
+            }} else {{
+                ctx.fillStyle = "#000000";
+                ctx.font = "900 32px Arial, Helvetica, sans-serif";
+                ctx.fillText(String(DATA.codigo || ""), W / 2, 275);
+            }}
+
+            // 5. Exportar como PNG opaco de alta calidad
+            const preview = document.getElementById("preview-img");
+            if (preview) {{
+                preview.src = canvas.toDataURL("image/png");
+            }}
+            const st = document.getElementById("estado-render");
+            if (st) st.innerText = "Etiqueta lista · 40×30 mm (alta resolución)";
+            etiquetaLista = true;
+        }}
+
+        function iniciarRender(reintentos) {{
+            if (typeof JsBarcode === "undefined" && reintentos > 0) {{
+                setTimeout(() => iniciarRender(reintentos - 1), 150);
+                return;
+            }}
+            if (DATA.logo) {{
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => dibujarEtiquetaCanvas(img);
+                img.onerror = () => dibujarEtiquetaCanvas(null);
+                img.src = DATA.logo;
+            }} else {{
+                dibujarEtiquetaCanvas(null);
             }}
         }}
 
         function imprimirEtiqueta() {{
-            if (!barcodeListo) {{
-                generarCodigoBarras();
+            if (!etiquetaLista) {{
+                iniciarRender(1);
             }}
-            setTimeout(() => window.print(), 100);
+            setTimeout(() => window.print(), 120);
         }}
 
-        intentarGenerar(15);
+        iniciarRender(15);
         </script>
     </body>
     </html>
     """
-    components.html(html_bt, height=275, scrolling=False)
+    components.html(html_bt, height=320, scrolling=False)
 
 
 def procesar_sincronizacion_offline():
