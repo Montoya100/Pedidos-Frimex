@@ -1265,7 +1265,7 @@ def mostrar_popup_etiqueta_bluetooth(
         }}
 
         function dibujarEtiquetaCanvas(logoImg) {{
-            // 40×30 mm a ~1200 DPI exactos (1890×1417 px, proporción 4:3)
+            // 40×30 mm a ~1200 DPI (1890×1417 px) con márgenes mínimos
             const W = 1890;
             const H = 1417;
             const canvas = document.createElement("canvas");
@@ -1274,19 +1274,18 @@ def mostrar_popup_etiqueta_bluetooth(
             const ctx = canvas.getContext("2d");
             ctx.imageSmoothingEnabled = false;
 
-            // Fondo 100% blanco sólido
             ctx.fillStyle = "#FFFFFF";
             ctx.fillRect(0, 0, W, H);
 
-            // 1. LOGO centrado arriba (umbral B/N puro, compacto para 40×30 mm)
-            const logoMaxW = W - 140;
-            const logoMaxH = 340;
+            // 1. LOGO arriba (compacto y pegado al borde superior)
+            const logoMaxW = W - 120;
+            const logoMaxH = 260;
             if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {{
                 const ratio = Math.min(logoMaxW / logoImg.naturalWidth, logoMaxH / logoImg.naturalHeight);
                 const dw = Math.round(logoImg.naturalWidth * ratio);
                 const dh = Math.round(logoImg.naturalHeight * ratio);
                 const dx = Math.round((W - dw) / 2);
-                const dy = 24;
+                const dy = 12;
 
                 const lCanvas = document.createElement("canvas");
                 lCanvas.width = dw;
@@ -1309,44 +1308,45 @@ def mostrar_popup_etiqueta_bluetooth(
                 ctx.fillStyle = "#000000";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.font = "900 136px Arial, Helvetica, sans-serif";
-                ctx.fillText("FRIMEX", W / 2, 190);
+                ctx.font = "900 115px Arial, Helvetica, sans-serif";
+                ctx.fillText("FRIMEX", W / 2, 130);
             }}
 
-            // 2. NOMBRE DEL CLIENTE (espaciado reducido para 40×30 mm)
+            // 2. NOMBRE DEL CLIENTE (1 o 2 filas con espaciado mínimo)
             ctx.fillStyle = "#000000";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            const maxTextW = W - 100;
+            const maxTextW = W - 80;
 
             if (DATA.cliente_dest) {{
-                const fsSub = fitFontSize(ctx, DATA.cliente_sub, maxTextW, 118, 66, "700");
-                ctx.font = `700 ${{fsSub}}px Arial, Helvetica, sans-serif`;
-                ctx.fillText(DATA.cliente_sub, W / 2, 435);
+                const fsSub = fitFontSize(ctx, DATA.cliente_sub, maxTextW, 130, 68, "800");
+                ctx.font = `800 ${{fsSub}}px Arial, Helvetica, sans-serif`;
+                ctx.fillText(DATA.cliente_sub, W / 2, 345);
 
-                const fsDest = fitFontSize(ctx, DATA.cliente_dest, maxTextW, 200, 92, "900");
+                const fsDest = fitFontSize(ctx, DATA.cliente_dest, maxTextW, 165, 76, "900");
                 ctx.font = `900 ${{fsDest}}px Arial, Helvetica, sans-serif`;
-                ctx.fillText(DATA.cliente_dest, W / 2, 575);
+                ctx.fillText(DATA.cliente_dest, W / 2, 485);
             }} else {{
                 const words = String(DATA.cliente_full || "").trim().split(/\\s+/).filter(Boolean);
-                if (words.length >= 3 && ctx.measureText(DATA.cliente_full).width > maxTextW * 0.75) {{
+                ctx.font = "900 140px Arial, Helvetica, sans-serif";
+                if (words.length >= 2 && ctx.measureText(DATA.cliente_full).width > maxTextW) {{
                     const mid = Math.ceil(words.length / 2);
                     const line1 = words.slice(0, mid).join(" ");
                     const line2 = words.slice(mid).join(" ");
-                    const fs1 = fitFontSize(ctx, line1, maxTextW, 122, 66, "700");
-                    ctx.font = `700 ${{fs1}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(line1, W / 2, 435);
-                    const fs2 = fitFontSize(ctx, line2, maxTextW, 190, 88, "900");
+                    const fs1 = fitFontSize(ctx, line1, maxTextW, 145, 70, "900");
+                    ctx.font = `900 ${{fs1}}px Arial, Helvetica, sans-serif`;
+                    ctx.fillText(line1, W / 2, 345);
+                    const fs2 = fitFontSize(ctx, line2, maxTextW, 145, 70, "900");
                     ctx.font = `900 ${{fs2}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(line2, W / 2, 575);
+                    ctx.fillText(line2, W / 2, 485);
                 }} else {{
-                    const fsSingle = fitFontSize(ctx, DATA.cliente_full, maxTextW, 200, 88, "900");
+                    const fsSingle = fitFontSize(ctx, DATA.cliente_full, maxTextW, 185, 84, "900");
                     ctx.font = `900 ${{fsSingle}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(DATA.cliente_full, W / 2, 505);
+                    ctx.fillText(DATA.cliente_full, W / 2, 415);
                 }}
             }}
 
-            // 3. CÓDIGO DE BARRAS en alta densidad
+            // 3. CÓDIGO DE BARRAS Y CÓDIGO DEL CLIENTE (pegado abajo sin cortarse)
             if (typeof JsBarcode !== "undefined") {{
                 try {{
                     const bcCanvas = document.createElement("canvas");
@@ -1355,27 +1355,27 @@ def mostrar_popup_etiqueta_bluetooth(
                         background: "#FFFFFF",
                         lineColor: "#000000",
                         width: 9,
-                        height: 220,
+                        height: 240,
                         displayValue: true,
-                        fontSize: 96,
+                        fontSize: 105,
                         fontOptions: "bold",
                         font: "monospace",
                         margin: 0,
-                        textMargin: 4
+                        textMargin: 2
                     }});
-                    const maxBW = W - 120;
-                    const maxBH = 390;
+                    const maxBW = W - 100;
+                    const maxBH = 800;
                     const bRatio = Math.min(maxBW / bcCanvas.width, maxBH / bcCanvas.height);
                     const bw = Math.round(bcCanvas.width * bRatio);
                     const bh = Math.round(bcCanvas.height * bRatio);
                     const bx = Math.round((W - bw) / 2);
-                    const by = H - bh - 24;
+                    const by = H - bh - 12;
                     ctx.drawImage(bcCanvas, bx, by, bw, bh);
                 }} catch (e) {{}}
             }} else {{
                 ctx.fillStyle = "#000000";
-                ctx.font = "900 116px monospace";
-                ctx.fillText(String(DATA.codigo || ""), W / 2, 1180);
+                ctx.font = "900 120px monospace";
+                ctx.fillText(String(DATA.codigo || ""), W / 2, 1250);
             }}
 
             dataUrlFinal = canvas.toDataURL("image/png");
