@@ -5,7 +5,6 @@ import re
 import threading
 import time
 import unicodedata
-import urllib.parse
 import zoneinfo
 from datetime import datetime, timezone
 import requests
@@ -1115,82 +1114,6 @@ def mostrar_popup_camara_escaner(modo_scan, ticket_id_fijo="", titulo_ctx=""):
 
 
 
-
-def generar_url_quick_printer_pago(
-    cliente,
-    codigo_cliente,
-    folio="",
-    monto_total=0.0,
-    abonado=0.0,
-    saldo_restante=0.0,
-    pagado=False,
-    dia="",
-    modalidad="",
-):
-    """Genera un enlace quickprinter:// en texto plano con código de barras del cliente."""
-    cli_txt = str(cliente or "CLIENTE").strip().upper()
-    cod_txt = str(codigo_cliente or "").strip().upper()
-    if not cod_txt:
-        cli_b = buscar_cliente_en_base(nombre=cli_txt)
-        cod_txt = str(cli_b.get("codigo", "") if cli_b else "").strip().upper()
-    if not cod_txt:
-        cod_txt = str(folio or "0000").strip().upper()
-
-    lineas = [
-        "<center><bold>MOSTACHO BOTANAS</bold></center>",
-        "<center>Comprobante de Pago</center>",
-        "--------------------------------",
-        f"Cliente: {cli_txt}",
-        f"Codigo: {cod_txt}",
-    ]
-    if folio:
-        lineas.append(f"Pedido: #{folio}")
-    if dia:
-        lineas.append(f"Dia: {dia}")
-    if modalidad:
-        lineas.append(f"Modalidad: {modalidad}")
-    lineas.append("--------------------------------")
-    if float(monto_total or 0.0) > 0:
-        lineas.append(f"Total: ${float(monto_total):,.2f}")
-        lineas.append(f"Abonado: ${float(abonado or 0.0):,.2f}")
-        if pagado:
-            lineas.append("<bold>ESTADO: PAGADO</bold>")
-        else:
-            lineas.append(f"<bold>RESTA: ${float(saldo_restante or 0.0):,.2f}</bold>")
-    else:
-        lineas.append("<bold>ESTADO: PAGADO</bold>" if pagado else "<bold>ESTADO: PENDIENTE</bold>")
-    lineas.extend([
-        "--------------------------------",
-        f"<center><bar>{cod_txt}</bar></center>",
-        f"<center>{cod_txt}</center>",
-        "<br><br><br>",
-    ])
-    texto_ticket = "<br>".join(lineas)
-    encoded_ticket = urllib.parse.quote(texto_ticket)
-    return f"intent://#{encoded_ticket}#Intent;scheme=quickprinter;package=pe.diegoveloper.printerserverapp;end;"
-
-
-def generar_url_quick_printer_etiqueta(cliente, codigo_cliente, folio=""):
-    """Genera un enlace quickprinter:// para etiqueta de texto plano con código de barras del cliente."""
-    cli_txt = str(cliente or "CLIENTE").strip().upper()
-    cod_txt = str(codigo_cliente or "").strip().upper()
-    if not cod_txt:
-        cli_b = buscar_cliente_en_base(nombre=cli_txt)
-        cod_txt = str(cli_b.get("codigo", "") if cli_b else "").strip().upper()
-    if not cod_txt:
-        cod_txt = str(folio or "0000").strip().upper()
-    lineas = [
-        "<center><bold>MOSTACHO BOTANAS</bold></center>",
-        f"<center><bold>{cli_txt}</bold></center>",
-        f"<center><bar>{cod_txt}</bar></center>",
-        f"<center>{cod_txt}</center>",
-        "<br><br><br>",
-    ]
-    texto_ticket = "<br>".join(lineas)
-    encoded_ticket = urllib.parse.quote(texto_ticket)
-    return f"intent://#{encoded_ticket}#Intent;scheme=quickprinter;package=pe.diegoveloper.printerserverapp;end;"
-
-
 @st.dialog("ETIQUETA 40×30 MM", width="medium")
 def mostrar_popup_etiqueta_bluetooth(
     ticket_id,
@@ -1210,24 +1133,24 @@ def mostrar_popup_etiqueta_bluetooth(
         codigo_barras_val = str(cli_b_tmp.get("codigo", "") if cli_b_tmp else "").strip().upper()
     if not codigo_barras_val:
         codigo_barras_val = str(folio or ticket_id).strip().upper()
+
     cliente_upper = str(cliente or "").strip().upper()
     logo_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
-    impresora_guardada = estado_global.get("impresora_bt_nombre", "") or ""
 
-    payload_escpos = json.dumps(
+    payload_js = json.dumps(
         {
             "cliente": cliente_upper,
             "codigo": codigo_barras_val,
-            "logo_url": logo_src,
-            "impresora_guardada": impresora_guardada,
         },
         ensure_ascii=False,
     )
 
     logo_img_tag = (
-        f'<img id="lbl-logo" src="{logo_src}" alt="LOGO" style="max-height:24px; max-width:110px; object-fit:contain; filter:grayscale(100%) contrast(220%);" />'
+        f'<img id="lbl-logo" src="{logo_src}" alt="LOGO" '
+        f'style="max-height:24px; max-width:110px; object-fit:contain; '
+        f'filter:grayscale(100%) contrast(220%); background:#ffffff;" />'
         if logo_src
-        else '<div style="font-size:11px; font-weight:900; letter-spacing:0.6px;">MOSTACHO</div>'
+        else '<div style="font-size:11px; font-weight:900; letter-spacing:0.6px; color:#000000;">MOSTACHO</div>'
     )
 
     html_bt = f"""
@@ -1238,13 +1161,24 @@ def mostrar_popup_etiqueta_bluetooth(
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <style>
         * {{ box-sizing: border-box; font-family: 'Arial', 'Helvetica', sans-serif; }}
-        body {{ margin: 0; padding: 6px; background: transparent; color: #f8fafc; }}
-        .preview-wrap {{ display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; }}
+        html, body {{
+            margin: 0;
+            padding: 6px;
+            background: #ffffff;
+            color: #000000;
+        }}
+        .preview-wrap {{
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 10px;
+            background: #ffffff;
+        }}
         .label-40x30 {{
             width: 40mm;
             height: 30mm;
-            background: #ffffff;
-            color: #000000;
+            background: #ffffff !important;
+            color: #000000 !important;
             border: 1.5px solid #000000;
             border-radius: 3px;
             padding: 1.8mm 2mm 1.5mm 2mm;
@@ -1258,7 +1192,14 @@ def mostrar_popup_etiqueta_bluetooth(
             transform-origin: top center;
             margin-bottom: 24mm;
         }}
-        .lbl-top {{ width: 100%; display: flex; justify-content: center; align-items: center; height: 22px; }}
+        .lbl-top {{
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 22px;
+            background: #ffffff;
+        }}
         .lbl-cli {{
             width: 100%;
             font-size: 10.5px;
@@ -1266,28 +1207,66 @@ def mostrar_popup_etiqueta_bluetooth(
             line-height: 1.08;
             text-transform: uppercase;
             text-align: center;
+            color: #000000;
+            background: #ffffff;
             word-break: break-word;
             overflow: hidden;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
         }}
-        .lbl-barcode-wrap {{ width: 100%; display: flex; justify-content: center; align-items: center; }}
-        #barcode-svg {{ width: 100%; max-height: 36px; height: auto; }}
-        .btns {{ display: flex; flex-direction: column; gap: 6px; width: 100%; }}
-        button {{
-            width: 100%; padding: 10px; border-radius: 10px; border: none;
-            font-weight: 900; font-size: 12.5px; cursor: pointer; letter-spacing: 0.4px;
+        .lbl-barcode-wrap {{
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #ffffff;
         }}
-        .btn-bt {{ background: #0077ed; color: #fff; }}
-        .btn-sys {{ background: #1e293b; color: #fff; }}
-        .status {{ text-align: center; font-size: 11px; font-weight: 800; color: #7dd3fc; margin-top: 4px; }}
+        #barcode-img {{
+            max-width: 100%;
+            max-height: 34px;
+            height: auto;
+            display: block;
+            background: #ffffff;
+        }}
+        .btns {{
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            width: 100%;
+        }}
+        .btn-sys {{
+            width: 100%;
+            padding: 11px;
+            border-radius: 10px;
+            border: none;
+            background: #0077ed;
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 13px;
+            cursor: pointer;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }}
         @media print {{
             @page {{ size: 40mm 30mm; margin: 0; }}
-            body {{ margin: 0; padding: 0; background: #fff; }}
-            .btns, .status {{ display: none !important; }}
-            .preview-wrap {{ margin: 0; }}
-            .label-40x30 {{ transform: none; border: none; margin: 0; }}
+            html, body {{
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }}
+            .btns {{ display: none !important; }}
+            .preview-wrap {{ margin: 0 !important; padding: 0 !important; background: #ffffff !important; }}
+            .label-40x30 {{
+                transform: none !important;
+                border: none !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+            }}
         }}
     </style>
     </head>
@@ -1296,134 +1275,65 @@ def mostrar_popup_etiqueta_bluetooth(
             <div class="label-40x30" id="area-impresion">
                 <div class="lbl-top">{logo_img_tag}</div>
                 <div class="lbl-cli">{cliente_upper}</div>
-                <div class="lbl-barcode-wrap"><svg id="barcode-svg"></svg></div>
+                <div class="lbl-barcode-wrap">
+                    <img id="barcode-img" alt="Código de barras" />
+                </div>
             </div>
         </div>
         <div class="btns">
-            <button class="btn-bt" onclick="imprimirBluetooth()">IMPRIMIR BLUETOOTH (40×30 MM)</button>
-            <a id="link-qp" href="#" target="_top" style="display:block; text-align:center; text-decoration:none; width:100%; padding:10px; border-radius:10px; background:#15803d; color:#fff; font-weight:900; font-size:12.5px; letter-spacing:0.4px;">IMPRIMIR CON QUICK PRINTER</a>
-            <button class="btn-sys" onclick="window.print()">IMPRIMIR POR SISTEMA / PDF</button>
+            <button type="button" class="btn-sys" onclick="imprimirEtiqueta()">Imprimir etiqueta</button>
         </div>
-        <div id="bt-status" class="status">{("Impresora guardada: " + impresora_guardada) if impresora_guardada else "Listo para conectar impresora Bluetooth"}</div>
 
         <script>
-        const DATA = {payload_escpos};
+        const DATA = {payload_js};
+        let barcodeListo = false;
 
-        try {{
-            JsBarcode("#barcode-svg", DATA.codigo || "0000", {{
-                format: "CODE128",
-                lineColor: "#000000",
-                width: 1.4,
-                height: 24,
-                displayValue: true,
-                fontSize: 9,
-                fontOptions: "bold",
-                margin: 0
-            }});
-        }} catch (e) {{}}
-
-        function escposEtiqueta40x30(d) {{
-            const enc = new TextEncoder();
-            const chunks = [];
-            chunks.push(new Uint8Array([0x1B, 0x40])); // init
-            chunks.push(new Uint8Array([0x1B, 0x61, 0x01])); // center
-            chunks.push(new Uint8Array([0x1B, 0x45, 0x01])); // bold on
-            chunks.push(enc.encode("MOSTACHO BOTANAS\n"));
-            chunks.push(enc.encode(d.cliente + "\n"));
-            chunks.push(new Uint8Array([0x1B, 0x45, 0x00])); // bold off
-            // Code 128 barcode ESC/POS
-            chunks.push(new Uint8Array([0x1D, 0x68, 52])); // height
-            chunks.push(new Uint8Array([0x1D, 0x77, 2]));  // width
-            chunks.push(new Uint8Array([0x1D, 0x48, 2]));  // HRI below
-            const codeBytes = enc.encode("{{B" + d.codigo);
-            chunks.push(new Uint8Array([0x1D, 0x6B, 73, codeBytes.length]));
-            chunks.push(codeBytes);
-            chunks.push(enc.encode("\n\n\n"));
-            let total = chunks.reduce((s, a) => s + a.length, 0);
-            const out = new Uint8Array(total);
-            let offset = 0;
-            chunks.forEach(a => {{ out.set(a, offset); offset += a.length; }});
-            return out;
-        }}
-
-        (function prepararQuickPrinter() {{
-            const lineas = [
-                "<center><bold>MOSTACHO BOTANAS</bold></center>",
-                "<center><bold>" + DATA.cliente + "</bold></center>",
-                "<center><bar>" + DATA.codigo + "</bar></center>",
-                "<center>" + DATA.codigo + "</center>",
-                "<br><br><br>"
-            ];
-            const encodedText = encodeURIComponent(lineas.join("<br>"));
-            const intentUrl = "intent://#" + encodedText + "#Intent;scheme=quickprinter;package=pe.diegoveloper.printerserverapp;end;";
-            const el = document.getElementById("link-qp");
-            if (el) {{
-                el.setAttribute("href", intentUrl);
-            }}
-        }})();
-
-        async function imprimirBluetooth() {{
-            const stEl = document.getElementById('bt-status');
-            if (!navigator.bluetooth) {{
-                stEl.innerText = 'Usa Chrome/Edge o el botón de Sistema';
-                return;
-            }}
+        function generarCodigoBarras() {{
             try {{
-                stEl.innerText = 'Buscando impresora...';
-                stEl.style.color = '#7dd3fc';
-                const opts = {{
-                    acceptAllDevices: true,
-                    optionalServices: [
-                        '000018f0-0000-1000-8000-00805f9b34fb',
-                        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-                        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-                        '0000fee7-0000-1000-8000-00805f9b34fb',
-                        '0000ff00-0000-1000-8000-00805f9b34fb'
-                    ]
-                }};
-                const device = await navigator.bluetooth.requestDevice(opts);
-                stEl.innerText = 'Conectando a ' + (device.name || 'Impresora') + '...';
-                const server = await device.gatt.connect();
-                const services = await server.getPrimaryServices();
-                let writeChar = null;
-                for (const svc of services) {{
-                    const chars = await svc.getCharacteristics();
-                    for (const ch of chars) {{
-                        if (ch.properties.write || ch.properties.writeWithoutResponse) {{
-                            writeChar = ch;
-                            break;
-                        }}
-                    }}
-                    if (writeChar) break;
+                if (typeof JsBarcode === "undefined") return false;
+                const canvas = document.createElement("canvas");
+                JsBarcode(canvas, String(DATA.codigo || "0000"), {{
+                    format: "CODE128",
+                    background: "#ffffff",
+                    lineColor: "#000000",
+                    width: 1.6,
+                    height: 26,
+                    displayValue: true,
+                    fontSize: 10,
+                    fontOptions: "bold",
+                    margin: 2
+                }});
+                const img = document.getElementById("barcode-img");
+                if (img) {{
+                    img.src = canvas.toDataURL("image/png");
                 }}
-                if (!writeChar) {{
-                    stEl.innerText = 'Conectada a ' + (device.name || 'Impresora') + ', pero sin canal de escritura BLE';
-                    stEl.style.color = '#fca5a5';
-                    return;
-                }}
-                const bytes = escposEtiqueta40x30(DATA);
-                const chunk = 100; // Si se corta o no imprime, bajar a 20
-                for (let i = 0; i < bytes.length; i += chunk) {{
-                    const slice = bytes.slice(i, i + chunk);
-                    if (writeChar.properties.writeWithoutResponse) {{
-                        await writeChar.writeValueWithoutResponse(slice);
-                    }} else {{
-                        await writeChar.writeValue(slice);
-                    }}
-                    await new Promise(r => setTimeout(r, 30));
-                }}
-                stEl.innerText = 'Etiqueta 40×30 mm enviada a ' + (device.name || 'Impresora');
-                stEl.style.color = '#4ade80';
-            }} catch (err) {{
-                stEl.innerText = 'Cancelado o error: ' + err.message;
-                stEl.style.color = '#fca5a5';
+                barcodeListo = true;
+                return true;
+            }} catch (e) {{
+                return false;
             }}
         }}
+
+        function intentarGenerar(reintentos) {{
+            if (generarCodigoBarras()) return;
+            if (reintentos > 0) {{
+                setTimeout(() => intentarGenerar(reintentos - 1), 150);
+            }}
+        }}
+
+        function imprimirEtiqueta() {{
+            if (!barcodeListo) {{
+                generarCodigoBarras();
+            }}
+            setTimeout(() => window.print(), 100);
+        }}
+
+        intentarGenerar(15);
         </script>
     </body>
     </html>
     """
-    components.html(html_bt, height=340, scrolling=False)
+    components.html(html_bt, height=275, scrolling=False)
 
 
 def procesar_sincronizacion_offline():
@@ -4951,28 +4861,11 @@ def renderizar_aplicacion():
                                 if monto_tot_c > 0
                                 else '<span class="pro-pill-debe">PAGO PENDIENTE</span>'
                             )
-                            qp_url_c = generar_url_quick_printer_pago(
-                                cliente=ped_c["cliente"],
-                                codigo_cliente=ped_c.get("codigo_cliente", ""),
-                                folio=ped_c.get("folio", ""),
-                                monto_total=monto_tot_c,
-                                abonado=abonado_c,
-                                saldo_restante=restante_c,
-                                pagado=False,
-                                dia=ped_c.get("dia", ""),
-                                modalidad=ped_c.get("modalidad", ""),
-                            )
                             st.markdown(
                                 f'<div class="pro-debt-card">'
                                 f'<div style="display:flex; justify-content:space-between; align-items:center;">'
                                 f'<div style="font-size:15px; font-weight:900; color:#f8fafc;">{ped_c["cliente"]}</div>'
-                                f'<div style="display:flex; gap:6px; align-items:center;">'
-                                f'{badge_saldo_html}'
-                                f'<span class="pro-pill-dia">{ped_c["dia"]}</span>'
-                                f'<a href="{qp_url_c}" target="_top" title="Imprimir ticket con Quick Printer" style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:8px; background:#0077ed; color:#ffffff; text-decoration:none;">'
-                                f'{svg_icon("printer", size=15, color="#ffffff").replace("margin-right:7px;", "margin-right:0;")}'
-                                f'</a>'
-                                f'</div>'
+                                f'<div style="display:flex; gap:6px;">{badge_saldo_html}<span class="pro-pill-dia">{ped_c["dia"]}</span></div>'
                                 f'</div>'
                                 f'<div style="font-size:11px; color:#94a3b8; margin-top:4px;">PEDIDO #{ped_c["folio"]} · TOTAL ${monto_tot_c:,.2f} · ABONADO ${abonado_c:,.2f}</div>'
                                 f'</div>',
@@ -5023,26 +4916,8 @@ def renderizar_aplicacion():
                         st.markdown(title_with_icon("PAGADOS", "check_circle", size=17, color="#22c55e", level="h4"), unsafe_allow_html=True)
                         for ped_ok in ya_cobrados:
                             tid_ok = ped_ok["ticket_id"]
-                            qp_url_ok = generar_url_quick_printer_pago(
-                                cliente=ped_ok["cliente"],
-                                codigo_cliente=ped_ok.get("codigo_cliente", ""),
-                                folio=ped_ok.get("folio", ""),
-                                monto_total=ped_ok.get("monto", 0.0),
-                                abonado=ped_ok.get("abonado", 0.0),
-                                saldo_restante=0.0,
-                                pagado=True,
-                                dia=ped_ok.get("dia", ""),
-                                modalidad=ped_ok.get("modalidad", ""),
-                            )
                             st.markdown(
-                                f'<div class="pro-debt-card paid"><div style="display:flex; justify-content:space-between; align-items:center;">'
-                                f'<div style="font-size:14px; font-weight:900; color:#e2e8f0;">{ped_ok["cliente"]}</div>'
-                                f'<div style="display:flex; gap:6px; align-items:center;">'
-                                f'<span class="pro-pill-pagado">✓ PAGADO</span>'
-                                f'<a href="{qp_url_ok}" target="_top" title="Imprimir ticket con Quick Printer" style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:#0077ed; color:#ffffff; text-decoration:none;">'
-                                f'{svg_icon("printer", size=14, color="#ffffff").replace("margin-right:7px;", "margin-right:0;")}'
-                                f'</a>'
-                                f'</div></div></div>',
+                                f'<div class="pro-debt-card paid"><div style="display:flex; justify-content:space-between;"><div style="font-size:14px; font-weight:900; color:#e2e8f0;">{ped_ok["cliente"]}</div><span class="pro-pill-pagado">✓ PAGADO</span></div></div>',
                                 unsafe_allow_html=True,
                             )
                             if st.button(
@@ -5526,15 +5401,12 @@ def renderizar_aplicacion():
                             }}
                             try {{
                                 st.innerText = 'Buscando dispositivos...';
-                                st.style.color = '#7dd3fc';
                                 const device = await navigator.bluetooth.requestDevice({{
                                     acceptAllDevices: true,
                                     optionalServices: [
                                         '000018f0-0000-1000-8000-00805f9b34fb',
                                         'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-                                        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-                                        '0000fee7-0000-1000-8000-00805f9b34fb',
-                                        '0000ff00-0000-1000-8000-00805f9b34fb'
+                                        '49535343-fe7d-4ae5-8fa9-9fafd205e455'
                                     ]
                                 }});
                                 st.innerText = 'Conectando a ' + (device.name || 'Impresora') + '...';
@@ -5552,8 +5424,7 @@ def renderizar_aplicacion():
                                     if (writeChar) break;
                                 }}
                                 if (!writeChar) {{
-                                    st.innerText = 'Conectada a ' + (device.name || 'Impresora') + ', pero sin característica de escritura BLE';
-                                    st.style.color = '#fca5a5';
+                                    st.innerText = 'No se encontró característica de escritura';
                                     return;
                                 }}
                                 const enc = new TextEncoder();
@@ -5569,15 +5440,13 @@ def renderizar_aplicacion():
                                 const out = new Uint8Array(total);
                                 let off = 0;
                                 chunks.forEach(a => {{ out.set(a, off); off += a.length; }});
-                                const chunkSize = 100; // Si se corta o no imprime, bajar a 20
-                                for (let i = 0; i < out.length; i += chunkSize) {{
-                                    const slice = out.slice(i, i + chunkSize);
+                                for (let i = 0; i < out.length; i += 100) {{
+                                    const slice = out.slice(i, i + 100);
                                     if (writeChar.properties.writeWithoutResponse) {{
                                         await writeChar.writeValueWithoutResponse(slice);
                                     }} else {{
                                         await writeChar.writeValue(slice);
                                     }}
-                                    await new Promise(r => setTimeout(r, 30));
                                 }}
                                 st.innerText = 'Prueba enviada a: ' + (device.name || 'Impresora');
                                 st.style.color = '#4ade80';
