@@ -439,6 +439,20 @@ def obtener_base64_imagen(ruta_imagen):
 
 
 LOGO_URL = obtener_base64_imagen("logo.png")
+URL_LOGO_ETIQUETA = "https://raw.githubusercontent.com/Montoya100/Pedidos-Frimex/main/logo_etiqueta.png"
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def obtener_logo_etiqueta():
+    """Descarga el logo exclusivo para etiquetas/tickets y lo devuelve en base64 (con fallback a URL directa)."""
+    try:
+        resp = requests.get(URL_LOGO_ETIQUETA, timeout=5)
+        if resp.status_code == 200 and resp.content:
+            encoded = base64.b64encode(resp.content).decode()
+            return f"data:image/png;base64,{encoded}"
+    except Exception:
+        pass
+    return URL_LOGO_ETIQUETA
 
 def svg_icon(name, size=18, color="currentColor"):
     paths = {
@@ -1146,7 +1160,7 @@ def mostrar_popup_etiqueta_bluetooth(
         cliente_sub = cliente_upper
         cliente_dest = ""
 
-    logo_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
+    logo_src = obtener_logo_etiqueta()
 
     payload_js = json.dumps(
         {
@@ -5491,7 +5505,7 @@ def renderizar_aplicacion():
                 )
 
             with col_imp2:
-                logo_test_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
+                logo_test_src = obtener_logo_etiqueta()
                 logo_test_tag = (
                     f'<img src="{logo_test_src}" alt="LOGO" style="max-height:24px; max-width:110px; object-fit:contain; filter:grayscale(100%) contrast(220%);" />'
                     if logo_test_src
