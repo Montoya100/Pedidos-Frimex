@@ -4151,13 +4151,25 @@ def renderizar_aplicacion():
                             if es_enfocado_scan
                             else ""
                         )
+                        icono_mod_grande_svg = (
+                            '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path><path d="M9 21v-6h6v6"></path></svg>'
+                            if es_recoger_casa
+                            else '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>'
+                        )
+                        icono_mod_box = (
+                            f'<div style="width: 52px; height: 52px; border-radius: 14px; background: rgba(255,255,255,0.16); color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">'
+                            f'{icono_mod_grande_svg}</div>'
+                        )
                         tarjeta_cliente_html = (
                             f'<div class="ticket-card-full-anchor{clase_pinned_anchor}{clase_focused_anchor}" style="display:none;"></div>'
                             f'<div class="ticket-proto-wrapper">'
                             f'<div class="{clase_hdr_proto}">'
                             f'<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">'
+                            f'<div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 220px;">'
+                            f'{icono_mod_box}'
                             f'<div><div style="font-weight: 900; color: #ffffff; font-size: 18px; text-transform: uppercase;">{titulo_principal}</div>'
                             f'<div style="font-weight: 700; color: #f8fafc; font-size: 11px; margin-top: 3px;">{sub_detalle} · {hora_ticket}</div>{nota_banner_html}</div>'
+                            f'</div>'
                             f'<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">{badge_fijado_html}{badge_multi_pedido_html}{badge_codigo_html}{badge_manual_html}{badge_paquetes_html}{badge_progreso_html}{badge_modalidad_html}</div>'
                             f'</div></div>{capsula_html}</div>'
                         )
@@ -4926,7 +4938,7 @@ def renderizar_aplicacion():
         elif subtab_activa == "PAGOS":
             if not st.session_state.get("pagos_admin_desbloqueado", False):
                 st.markdown(
-                    '<div class="admin-lock-box"><h3 style="display:flex; align-items:center; justify-content:center; margin:0; font-size:17px; font-weight:900; color:#f8fafc;">{svg_icon("lock", size=19, color="#fbbf24")}<span>ACCESO RESTRINGIDO</span></h3></div>',
+                    f'<div class="admin-lock-box"><h3 style="display:flex; align-items:center; justify-content:center; margin:0; font-size:17px; font-weight:900; color:#f8fafc;">{svg_icon("lock", size=19, color="#fbbf24")}<span>ACCESO RESTRINGIDO</span></h3></div>',
                     unsafe_allow_html=True,
                 )
                 _, col_pin_mid, _ = st.columns([0.22, 0.56, 0.22])
@@ -4953,7 +4965,7 @@ def renderizar_aplicacion():
                 col_hdr_p1, col_hdr_p2 = st.columns([0.74, 0.26])
                 with col_hdr_p1:
                     st.markdown(
-                        '<div class="pro-section-banner" style="margin-bottom:8px;"><h3 style="display:flex; align-items:center; margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc;">{svg_icon("card", size=20, color="#60a5fa")}<span>PAGOS Y ABONOS</span></h3></div>',
+                        f'<div class="pro-section-banner" style="margin-bottom:8px;"><h3 style="display:flex; align-items:center; margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc;">{svg_icon("card", size=20, color="#60a5fa")}<span>PAGOS Y ABONOS</span></h3></div>',
                         unsafe_allow_html=True,
                     )
                 with col_hdr_p2:
