@@ -1122,6 +1122,21 @@ def mostrar_popup_camara_escaner(modo_scan, ticket_id_fijo="", titulo_ctx=""):
                 except Exception:
                     pass
         cerrar_modal_escaner()
+        ficha_vinculada = (
+            st.session_state.get("pedido_vinculado_ruta")
+            or st.session_state.get("popup_pedido_escaner_data")
+            or st.session_state.get("pedido_enfocado_escaner")
+        )
+        if ficha_vinculada:
+            st.session_state["pedido_vinculado_ruta"] = ficha_vinculada
+            st.session_state["pedido_enfocado_escaner"] = ficha_vinculada
+            st.session_state["popup_pedido_escaner_data"] = ficha_vinculada
+            st.session_state["abrir_detalle_tras_escaner"] = True
+            st.session_state["abrir_popup_pedido_escaner"] = False
+            st.session_state.vista_local = "TICKETS"
+            st.session_state.subtab_tickets_local = "RUTA"
+            st.query_params["vista"] = "TICKETS"
+            st.query_params["subtab"] = "RUTA"
         st.rerun()
 
 
@@ -2273,6 +2288,7 @@ def procesar_escaneo_paquete(
             ),
             "total_paq": total_paq,
         }
+        st.session_state["pedido_vinculado_ruta"] = ficha_enfocada
         return (
             "ok",
             f"¡EN CAMIONETA Y EN RUTA! {cliente_lbl} [{cod}] ({total_paq}/{total_paq} paqs) pasó directo a Ruta.",
@@ -2335,6 +2351,7 @@ def procesar_escaneo_paquete(
     if not objetivo.get("codigo_cliente"):
         estado_global["codigos_clientes_tickets"][tid] = cod
 
+    estado_global["codigos_clientes_tickets"][tid] = cod
     promover_ticket_primera_posicion_ruta(tid)
     disparar_sync()
     ficha_enfocada = {
@@ -2350,6 +2367,7 @@ def procesar_escaneo_paquete(
         ),
         "total_paq": total_paq,
     }
+    st.session_state["pedido_vinculado_ruta"] = ficha_enfocada
     return (
         "ok",
         f"Pedido ubicado en #1: {cliente_lbl} [{cod}]",
@@ -3550,13 +3568,47 @@ def renderizar_aplicacion():
                     ticket_id_objetivo=tid_scan,
                 )
                 if ficha_res:
+                    st.session_state["pedido_vinculado_ruta"] = ficha_res
                     st.session_state.pedido_enfocado_escaner = ficha_res
                     st.session_state.popup_pedido_escaner_data = ficha_res
-                    st.session_state.abrir_popup_pedido_escaner = True
+                    st.session_state.abrir_popup_pedido_escaner = False
                     st.session_state.vista_local = "TICKETS"
                     st.session_state.subtab_tickets_local = "RUTA"
                     st.query_params["vista"] = "TICKETS"
                     st.query_params["subtab"] = "RUTA"
+                else:
+                    # Fallback: si el código no coincidió exacto en pedidos_configurados, buscar en recibos por folio/cliente/código
+                    cod_u = str(cod_scan or "").strip().upper()
+                    for idx_fb, rec_fb in enumerate(recibos or []):
+                        tid_fb = obtener_clave_unica_ticket(rec_fb, idx_fb)
+                        fol_fb = str(rec_fb.get("receipt_number", "")).strip().upper()
+                        cod_fb = str(estado_global["codigos_clientes_tickets"].get(tid_fb, "")).strip().upper()
+                        cli_fb = str(
+                            estado_global["titulos_personalizados_tickets"].get(tid_fb, "")
+                            or rec_fb.get("customer_name", "")
+                        ).strip().upper()
+                        if cod_u and (cod_u == fol_fb or cod_u == cod_fb or cod_u in cli_fb):
+                            ficha_fb = {
+                                "ticket_id": tid_fb,
+                                "cliente": cli_fb or f"PEDIDO #{fol_fb}",
+                                "codigo": cod_fb or cod_u,
+                                "folio": fol_fb or "S/N",
+                                "dia": estado_global["dias_entrega_tickets"].get(tid_fb, ""),
+                                "modalidad": estado_global["tipos_entrega_tickets"].get(tid_fb, "PEDIDO EN RUTA"),
+                                "cargados": int(estado_global["paquetes_cargados_tickets"].get(tid_fb, 0)),
+                                "entregados": int(estado_global["paquetes_entregados_tickets"].get(tid_fb, 0)),
+                                "total_paq": int(estado_global["paquetes_tickets"].get(tid_fb, 1)),
+                            }
+                            estado_global["codigos_clientes_tickets"][tid_fb] = cod_u
+                            st.session_state["pedido_vinculado_ruta"] = ficha_fb
+                            st.session_state.pedido_enfocado_escaner = ficha_fb
+                            st.session_state.popup_pedido_escaner_data = ficha_fb
+                            st.session_state.abrir_popup_pedido_escaner = False
+                            st.session_state.vista_local = "TICKETS"
+                            st.session_state.subtab_tickets_local = "RUTA"
+                            st.query_params["vista"] = "TICKETS"
+                            st.query_params["subtab"] = "RUTA"
+                            break
                 if mode_scan == "CARGAR_A_RUTA":
                     st.session_state["ultimo_msg_escaner_ticket"] = (
                         tipo_res,
@@ -4696,12 +4748,33 @@ def renderizar_aplicacion():
                 unsafe_allow_html=True,
             )
 
-            col_sc_info, col_sc_cam = st.columns([0.60, 0.40])
+            ficha_vinculada_bar = (
+                st.session_state.get("pedido_vinculado_ruta")
+                or st.session_state.get("popup_pedido_escaner_data")
+                or st.session_state.get("pedido_enfocado_escaner")
+            )
+            if ficha_vinculada_bar:
+                col_sc_info, col_sc_ver, col_sc_cam = st.columns([0.42, 0.30, 0.28])
+            else:
+                col_sc_info, col_sc_cam = st.columns([0.65, 0.35])
             with col_sc_info:
+                txt_info_sc = (
+                    f"Vinculado: {ficha_vinculada_bar.get('cliente', '')} [{ficha_vinculada_bar.get('codigo', '')}]"
+                    if ficha_vinculada_bar
+                    else "Escanear para vincular y entregar pedido."
+                )
                 st.markdown(
-                    "<div style='background:#121827; border-radius:10px; padding:8px 12px; font-size:12px; font-weight:800; color:#bae6fd;'>Escanear para entregar pedido.</div>",
+                    f"<div style='background:#121827; border-radius:10px; padding:8px 12px; font-size:12px; font-weight:800; color:#bae6fd;'>{txt_info_sc}</div>",
                     unsafe_allow_html=True,
                 )
+            if ficha_vinculada_bar:
+                with col_sc_ver:
+                    if st.button(
+                        "VER PEDIDO",
+                        key="btn_ver_pedido_vinculado_ruta",
+                        use_container_width=True,
+                    ):
+                        mostrar_popup_dueno_pedido_ruta(ficha_vinculada_bar, recibos)
             with col_sc_cam:
                 if st.button(
                     "ESCANEAR",
@@ -4723,14 +4796,27 @@ def renderizar_aplicacion():
                 else:
                     st.error(txt_msg)
 
-            ficha_activa_ruta = st.session_state.get("pedido_enfocado_escaner")
+            ficha_activa_ruta = (
+                st.session_state.get("pedido_vinculado_ruta")
+                or st.session_state.get("pedido_enfocado_escaner")
+            )
             if ficha_activa_ruta:
                 renderizar_ficha_pedido_abierto(ficha_activa_ruta, recibos)
-            if st.session_state.get("abrir_popup_pedido_escaner", False):
-                ficha_pop = st.session_state.get("popup_pedido_escaner_data") or ficha_activa_ruta
-                st.session_state.abrir_popup_pedido_escaner = False
-                if ficha_pop:
-                    mostrar_popup_dueno_pedido_ruta(ficha_pop, recibos)
+            if (
+                not st.session_state.get("scanner_modal_config")
+                and not st.session_state.get("scanner_dialog_open", False)
+            ):
+                if st.session_state.pop("abrir_detalle_tras_escaner", False):
+                    if ficha_activa_ruta:
+                        mostrar_popup_dueno_pedido_ruta(ficha_activa_ruta, recibos)
+                elif st.session_state.get("abrir_popup_pedido_escaner", False):
+                    ficha_pop = (
+                        st.session_state.get("popup_pedido_escaner_data")
+                        or ficha_activa_ruta
+                    )
+                    st.session_state.abrir_popup_pedido_escaner = False
+                    if ficha_pop:
+                        mostrar_popup_dueno_pedido_ruta(ficha_pop, recibos)
 
             dias_activos_rep = estado_global.get(
                 "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
@@ -4950,6 +5036,22 @@ def renderizar_aplicacion():
                             use_container_width=True,
                         ):
                             alternar_entrega_ruta(tid_r)
+                            ficha_card_ruta = {
+                                "ticket_id": tid_r,
+                                "cliente": ped["cliente"],
+                                "codigo": ped["codigo_cliente"],
+                                "folio": ped["folio"],
+                                "dia": ped["dia"],
+                                "modalidad": ped["modalidad"],
+                                "cargados": ped["paquetes_cargados"],
+                                "entregados": ped["paquetes_entregados"],
+                                "total_paq": ped["paquetes"],
+                            }
+                            st.session_state["pedido_vinculado_ruta"] = ficha_card_ruta
+                            st.session_state["pedido_enfocado_escaner"] = ficha_card_ruta
+                            st.session_state["popup_pedido_escaner_data"] = ficha_card_ruta
+                            if es_ent:
+                                st.session_state["abrir_detalle_tras_escaner"] = True
                             st.rerun()
                     with c_pay:
                         cls_pag = f"ruta-pag-{tid_r}"
