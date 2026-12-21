@@ -1167,7 +1167,7 @@ def generar_url_quick_printer_pago(
     ])
     texto_ticket = "<br>".join(lineas)
     encoded_ticket = urllib.parse.quote(texto_ticket)
-    return f"quickprinter://print?data={encoded_ticket}"
+    return f"intent://#{encoded_ticket}#Intent;scheme=quickprinter;package=pe.diegoveloper.printerserverapp;end;"
 
 
 def generar_url_quick_printer_etiqueta(cliente, codigo_cliente, folio=""):
@@ -1188,7 +1188,7 @@ def generar_url_quick_printer_etiqueta(cliente, codigo_cliente, folio=""):
     ]
     texto_ticket = "<br>".join(lineas)
     encoded_ticket = urllib.parse.quote(texto_ticket)
-    return f"quickprinter://print?data={encoded_ticket}"
+    return f"intent://#{encoded_ticket}#Intent;scheme=quickprinter;package=pe.diegoveloper.printerserverapp;end;"
 
 
 @st.dialog("ETIQUETA 40×30 MM", width="medium")
@@ -1301,7 +1301,7 @@ def mostrar_popup_etiqueta_bluetooth(
         </div>
         <div class="btns">
             <button class="btn-bt" onclick="imprimirBluetooth()">IMPRIMIR BLUETOOTH (40×30 MM)</button>
-            <button class="btn-qp" onclick="imprimirQuickPrinter()" style="background:#15803d; color:#fff;">IMPRIMIR CON QUICK PRINTER</button>
+            <a id="link-qp" href="#" target="_top" style="display:block; text-align:center; text-decoration:none; width:100%; padding:10px; border-radius:10px; background:#15803d; color:#fff; font-weight:900; font-size:12.5px; letter-spacing:0.4px;">IMPRIMIR CON QUICK PRINTER</a>
             <button class="btn-sys" onclick="window.print()">IMPRIMIR POR SISTEMA / PDF</button>
         </div>
         <div id="bt-status" class="status">{("Impresora guardada: " + impresora_guardada) if impresora_guardada else "Listo para conectar impresora Bluetooth"}</div>
@@ -1346,7 +1346,7 @@ def mostrar_popup_etiqueta_bluetooth(
             return out;
         }}
 
-        function imprimirQuickPrinter() {{
+        (function prepararQuickPrinter() {{
             const lineas = [
                 "<center><bold>MOSTACHO BOTANAS</bold></center>",
                 "<center><bold>" + DATA.cliente + "</bold></center>",
@@ -1355,9 +1355,12 @@ def mostrar_popup_etiqueta_bluetooth(
                 "<br><br><br>"
             ];
             const encodedText = encodeURIComponent(lineas.join("<br>"));
-            const url = "intent://#" + encodedText + "#Intent;scheme=quickprinter;package=pe.diegoveloper.printerserverapp;end;";
-            window.top.location.href = url;
-        }}
+            const intentUrl = "intent://#" + encodedText + "#Intent;scheme=quickprinter;package=pe.diegoveloper.printerserverapp;end;";
+            const el = document.getElementById("link-qp");
+            if (el) {{
+                el.setAttribute("href", intentUrl);
+            }}
+        }})();
 
         async function imprimirBluetooth() {{
             const stEl = document.getElementById('bt-status');
@@ -4966,7 +4969,7 @@ def renderizar_aplicacion():
                                 f'<div style="display:flex; gap:6px; align-items:center;">'
                                 f'{badge_saldo_html}'
                                 f'<span class="pro-pill-dia">{ped_c["dia"]}</span>'
-                                f'<a href="{qp_url_c}" title="Imprimir ticket con Quick Printer" style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:8px; background:#0077ed; color:#ffffff; text-decoration:none;">'
+                                f'<a href="{qp_url_c}" target="_top" title="Imprimir ticket con Quick Printer" style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:8px; background:#0077ed; color:#ffffff; text-decoration:none;">'
                                 f'{svg_icon("printer", size=15, color="#ffffff").replace("margin-right:7px;", "margin-right:0;")}'
                                 f'</a>'
                                 f'</div>'
@@ -5036,7 +5039,7 @@ def renderizar_aplicacion():
                                 f'<div style="font-size:14px; font-weight:900; color:#e2e8f0;">{ped_ok["cliente"]}</div>'
                                 f'<div style="display:flex; gap:6px; align-items:center;">'
                                 f'<span class="pro-pill-pagado">✓ PAGADO</span>'
-                                f'<a href="{qp_url_ok}" title="Imprimir ticket con Quick Printer" style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:#0077ed; color:#ffffff; text-decoration:none;">'
+                                f'<a href="{qp_url_ok}" target="_top" title="Imprimir ticket con Quick Printer" style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:#0077ed; color:#ffffff; text-decoration:none;">'
                                 f'{svg_icon("printer", size=14, color="#ffffff").replace("margin-right:7px;", "margin-right:0;")}'
                                 f'</a>'
                                 f'</div></div></div>',
