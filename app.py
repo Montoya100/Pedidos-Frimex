@@ -666,6 +666,9 @@ if "pedido_enfocado_escaner" not in st.session_state:
 if "abrir_popup_pedido_escaner" not in st.session_state:
     st.session_state.abrir_popup_pedido_escaner = False
 
+if "popup_pedido_escaner_data" not in st.session_state:
+    st.session_state.popup_pedido_escaner_data = None
+
 if "cliente_editando_codigo" not in st.session_state:
     st.session_state.cliente_editando_codigo = None
 
@@ -1112,6 +1115,12 @@ def mostrar_popup_camara_escaner(modo_scan, ticket_id_fijo="", titulo_ctx=""):
         key=f"btn_cerrar_modal_cam_{modo_scan}_{ticket_id_fijo}",
         use_container_width=True,
     ):
+        for qp_k in ("kds_scan_event", "kds_scan_close"):
+            if qp_k in st.query_params:
+                try:
+                    del st.query_params[qp_k]
+                except Exception:
+                    pass
         cerrar_modal_escaner()
         st.rerun()
 
@@ -3518,8 +3527,13 @@ def renderizar_aplicacion():
                 pedidos_para_pagos.append(ped_arch)
 
         if "kds_scan_close" in st.query_params:
-            del st.query_params["kds_scan_close"]
+            try:
+                del st.query_params["kds_scan_close"]
+            except Exception:
+                st.query_params.clear()
             cerrar_modal_escaner()
+            st.session_state.abrir_popup_pedido_escaner = False
+            st.session_state.popup_pedido_escaner_data = None
             st.rerun()
 
         if "kds_scan_event" in st.query_params:
@@ -3537,8 +3551,12 @@ def renderizar_aplicacion():
                 )
                 if ficha_res:
                     st.session_state.pedido_enfocado_escaner = ficha_res
-                    if mode_scan == "ENTREGAR":
-                        st.session_state.abrir_popup_pedido_escaner = True
+                    st.session_state.popup_pedido_escaner_data = ficha_res
+                    st.session_state.abrir_popup_pedido_escaner = True
+                    st.session_state.vista_local = "TICKETS"
+                    st.session_state.subtab_tickets_local = "RUTA"
+                    st.query_params["vista"] = "TICKETS"
+                    st.query_params["subtab"] = "RUTA"
                 if mode_scan == "CARGAR_A_RUTA":
                     st.session_state["ultimo_msg_escaner_ticket"] = (
                         tipo_res,
@@ -3551,7 +3569,10 @@ def renderizar_aplicacion():
             except Exception as e:
                 st.toast(f"Error al procesar lectura: {e}")
             finally:
-                del st.query_params["kds_scan_event"]
+                try:
+                    del st.query_params["kds_scan_event"]
+                except Exception:
+                    pass
                 cerrar_modal_escaner()
                 st.rerun()
 
@@ -4705,9 +4726,11 @@ def renderizar_aplicacion():
             ficha_activa_ruta = st.session_state.get("pedido_enfocado_escaner")
             if ficha_activa_ruta:
                 renderizar_ficha_pedido_abierto(ficha_activa_ruta, recibos)
-                if st.session_state.get("abrir_popup_pedido_escaner", False):
-                    st.session_state.abrir_popup_pedido_escaner = False
-                    mostrar_popup_dueno_pedido_ruta(ficha_activa_ruta, recibos)
+            if st.session_state.get("abrir_popup_pedido_escaner", False):
+                ficha_pop = st.session_state.get("popup_pedido_escaner_data") or ficha_activa_ruta
+                st.session_state.abrir_popup_pedido_escaner = False
+                if ficha_pop:
+                    mostrar_popup_dueno_pedido_ruta(ficha_pop, recibos)
 
             dias_activos_rep = estado_global.get(
                 "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
