@@ -439,6 +439,7 @@ def obtener_base64_imagen(ruta_imagen):
 
 
 LOGO_URL = obtener_base64_imagen("logo.png")
+LOGO_ETIQUETA_URL = "https://raw.githubusercontent.com/Montoya100/Pedidos-Frimex/main/logo_etiqueta.png"
 
 def svg_icon(name, size=18, color="currentColor"):
     paths = {
@@ -1173,7 +1174,7 @@ def mostrar_popup_etiqueta_bluetooth(
         cliente_sub = cliente_upper
         cliente_dest = ""
 
-    logo_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
+    logo_src = LOGO_ETIQUETA_URL
 
     payload_js = json.dumps(
         {
@@ -1295,6 +1296,7 @@ def mostrar_popup_etiqueta_bluetooth(
             // 40×30 mm a ~1200 DPI (1890×1417 px) con espaciados compactos
             const W = 1890;
             const H = 1417;
+            const OFFSET_X_PX = Math.round((W / 40) * 3); // 3 mm hacia la derecha (~142 px)
             const canvas = document.createElement("canvas");
             canvas.width = W;
             canvas.height = H;
@@ -1303,6 +1305,9 @@ def mostrar_popup_etiqueta_bluetooth(
 
             ctx.fillStyle = "#FFFFFF";
             ctx.fillRect(0, 0, W, H);
+
+            ctx.save();
+            ctx.translate(OFFSET_X_PX, 0);
 
             // 1. LOGO arriba (compacto)
             const logoMaxW = W - 120;
@@ -1322,15 +1327,19 @@ def mostrar_popup_etiqueta_bluetooth(
                 lCtx.fillRect(0, 0, dw, dh);
                 lCtx.drawImage(logoImg, 0, 0, dw, dh);
 
-                const imgData = lCtx.getImageData(0, 0, dw, dh);
-                const d = imgData.data;
-                for (let i = 0; i < d.length; i += 4) {{
-                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                    const bw = lum < 190 ? 0 : 255;
-                    d[i] = bw; d[i + 1] = bw; d[i + 2] = bw; d[i + 3] = 255;
+                try {{
+                    const imgData = lCtx.getImageData(0, 0, dw, dh);
+                    const d = imgData.data;
+                    for (let i = 0; i < d.length; i += 4) {{
+                        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                        const bw = lum < 190 ? 0 : 255;
+                        d[i] = bw; d[i + 1] = bw; d[i + 2] = bw; d[i + 3] = 255;
+                    }}
+                    lCtx.putImageData(imgData, 0, 0);
+                    ctx.drawImage(lCanvas, dx, dy);
+                }} catch (e) {{
+                    ctx.drawImage(logoImg, dx, dy, dw, dh);
                 }}
-                lCtx.putImageData(imgData, 0, 0);
-                ctx.drawImage(lCanvas, dx, dy);
             }} else {{
                 ctx.fillStyle = "#000000";
                 ctx.textAlign = "center";
@@ -1412,6 +1421,8 @@ def mostrar_popup_etiqueta_bluetooth(
                 ctx.font = "900 110px monospace";
                 ctx.fillText(String(DATA.codigo || ""), W / 2, 820);
             }}
+
+            ctx.restore();
 
             dataUrlFinal = canvas.toDataURL("image/png");
             const preview = document.getElementById("preview-img");
@@ -5627,7 +5638,7 @@ def renderizar_aplicacion():
                 )
 
             with col_imp2:
-                logo_test_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
+                logo_test_src = LOGO_ETIQUETA_URL
                 logo_test_tag = (
                     f'<img src="{logo_test_src}" alt="LOGO" style="max-height:24px; max-width:110px; object-fit:contain; filter:grayscale(100%) contrast(220%);" />'
                     if logo_test_src
@@ -5646,7 +5657,7 @@ def renderizar_aplicacion():
                     .lbl {{
                         width: 40mm; height: 30mm; background: #fff; color: #000;
                         border: 1.5px solid #000; border-radius: 3px;
-                        padding: 1.8mm 2mm 1.5mm 2mm;
+                        padding: 1.8mm 2mm 1.5mm 5mm;
                         display: flex; flex-direction: column; align-items: center; justify-content: space-between;
                         transform: scale(1.4); transform-origin: top center; margin-bottom: 15mm;
                     }}
