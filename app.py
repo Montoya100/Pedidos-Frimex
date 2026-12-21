@@ -1138,11 +1138,23 @@ def mostrar_popup_etiqueta_bluetooth(
     if not cliente_upper:
         cliente_upper = str(codigo_barras_val or "CLIENTE").strip().upper()
 
+    # Si el nombre del cliente tiene dos partes separadas por coma, salto o guion,
+    # se usa la primera arriba y la segunda grande abajo (ej: "POMOS & CHELAS" / "16 MARZO").
+    lineas_cli = [ln.strip() for ln in re.split(r"[\n,]+|\s+-\s+", cliente_upper) if ln.strip()]
+    if len(lineas_cli) >= 2:
+        cliente_sub = lineas_cli[0]
+        cliente_dest = " ".join(lineas_cli[1:])
+    else:
+        cliente_sub = cliente_upper
+        cliente_dest = ""
+
     logo_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
 
     payload_js = json.dumps(
         {
-            "cliente": cliente_upper,
+            "cliente_sub": cliente_sub,
+            "cliente_dest": cliente_dest,
+            "cliente_full": cliente_upper,
             "codigo": codigo_barras_val,
             "logo": logo_src,
         },
@@ -1159,7 +1171,7 @@ def mostrar_popup_etiqueta_bluetooth(
         * {{ box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }}
         html, body {{
             margin: 0;
-            padding: 8px;
+            padding: 6px;
             background: #ffffff;
             color: #000000;
             text-align: center;
@@ -1169,14 +1181,18 @@ def mostrar_popup_etiqueta_bluetooth(
             border: 1.5px solid #000000;
             border-radius: 4px;
             background: #ffffff;
-            padding: 4px;
+            padding: 0;
             margin-bottom: 10px;
+            line-height: 0;
+            overflow: hidden;
         }}
         #preview-img {{
-            width: 280px;
-            height: 210px;
+            width: 320px;
+            height: 240px;
             display: block;
             background: #ffffff;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
             image-rendering: pixelated;
         }}
         .btn-sys {{
@@ -1199,14 +1215,20 @@ def mostrar_popup_etiqueta_bluetooth(
             font-weight: 700;
         }}
         @media print {{
-            @page {{ size: 40mm 30mm; margin: 0; }}
+            @page {{
+                size: 40mm 30mm;
+                margin: 0mm !important;
+            }}
             html, body {{
                 margin: 0 !important;
                 padding: 0 !important;
+                border: 0 !important;
                 background: #ffffff !important;
                 width: 40mm !important;
                 height: 30mm !important;
                 overflow: hidden !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }}
             .preview-box {{
                 border: none !important;
@@ -1214,12 +1236,16 @@ def mostrar_popup_etiqueta_bluetooth(
                 margin: 0 !important;
                 border-radius: 0 !important;
                 display: block !important;
+                width: 40mm !important;
+                height: 30mm !important;
             }}
             #preview-img {{
                 width: 40mm !important;
                 height: 30mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
                 display: block !important;
-                object-fit: contain !important;
+                object-fit: fill !important;
             }}
             .btn-sys, .hint {{ display: none !important; }}
         }}
@@ -1229,61 +1255,47 @@ def mostrar_popup_etiqueta_bluetooth(
         <div class="preview-box">
             <img id="preview-img" alt="Vista previa de etiqueta" />
         </div>
-        <button type="button" class="btn-sys" onclick="imprimirEtiqueta()">Imprimir etiqueta</button>
-        <div class="hint" id="estado-render">Generando etiqueta en alta resolución...</div>
+        <button type="button" class="btn-sys" onclick="imprimirEtiqueta()">Imprimir etiqueta (40×30 mm)</button>
+        <div class="hint" id="estado-render">Generando etiqueta sin márgenes...</div>
 
         <script>
         const DATA = {payload_js};
         let etiquetaLista = false;
 
-        function ajustarTextoDosLineas(ctx, texto, maxWidth, fontSize) {{
-            const palabras = String(texto || "").trim().split(/\s+/).filter(Boolean);
-            ctx.font = `900 ${{fontSize}}px Arial, Helvetica, sans-serif`;
-            if (ctx.measureText(texto).width <= maxWidth) {{
-                return [texto];
+        function fitFontSize(ctx, text, maxWidth, startSize, minSize, weight) {{
+            let fs = startSize;
+            while (fs > minSize) {{
+                ctx.font = `${{weight}} ${{fs}}px Arial, Helvetica, sans-serif`;
+                if (ctx.measureText(text).width <= maxWidth) break;
+                fs -= 2;
             }}
-            const lineas = [];
-            let actual = "";
-            for (const p of palabras) {{
-                const prueba = actual ? actual + " " + p : p;
-                if (ctx.measureText(prueba).width <= maxWidth) {{
-                    actual = prueba;
-                }} else {{
-                    if (actual) lineas.push(actual);
-                    actual = p;
-                }}
-            }}
-            if (actual) lineas.push(actual);
-            if (lineas.length > 2) {{
-                return [lineas[0], lineas.slice(1).join(" ")];
-            }}
-            return lineas;
+            return fs;
         }}
 
         function dibujarEtiquetaCanvas(logoImg) {{
-            // 40x30 mm a ~300 DPI (alta nitidez para impresora térmica)
-            const W = 480;
-            const H = 360;
+            // 40×30 mm a ~600 DPI exactos (945×709 px, sin márgenes)
+            const W = 945;
+            const H = 709;
             const canvas = document.createElement("canvas");
             canvas.width = W;
             canvas.height = H;
             const ctx = canvas.getContext("2d");
+            ctx.imageSmoothingEnabled = false;
 
-            // 1. Fondo 100% blanco sólido (cero transparencias -> cero recuadros negros)
+            // Fondo 100% blanco sólido
             ctx.fillStyle = "#FFFFFF";
             ctx.fillRect(0, 0, W, H);
 
-            // 2. Logo arriba (o nombre de marca si no hay logo)
+            // 1. LOGO centrado arriba (umbral B/N puro)
+            const logoMaxW = W - 80;
+            const logoMaxH = 195;
             if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {{
-                const maxLW = 240;
-                const maxLH = 72;
-                const ratio = Math.min(maxLW / logoImg.naturalWidth, maxLH / logoImg.naturalHeight);
+                const ratio = Math.min(logoMaxW / logoImg.naturalWidth, logoMaxH / logoImg.naturalHeight);
                 const dw = Math.round(logoImg.naturalWidth * ratio);
                 const dh = Math.round(logoImg.naturalHeight * ratio);
                 const dx = Math.round((W - dw) / 2);
                 const dy = 14;
 
-                // Dibujar logo en canvas temporal con fondo blanco para eliminar transparencias negras
                 const lCanvas = document.createElement("canvas");
                 lCanvas.width = dw;
                 lCanvas.height = dh;
@@ -1292,44 +1304,57 @@ def mostrar_popup_etiqueta_bluetooth(
                 lCtx.fillRect(0, 0, dw, dh);
                 lCtx.drawImage(logoImg, 0, 0, dw, dh);
 
-                // Convertir a blanco y negro puro (umbral) para impresión térmica nítida
                 const imgData = lCtx.getImageData(0, 0, dw, dh);
                 const d = imgData.data;
                 for (let i = 0; i < d.length; i += 4) {{
                     const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                    const bw = lum < 185 ? 0 : 255;
+                    const bw = lum < 190 ? 0 : 255;
                     d[i] = bw; d[i + 1] = bw; d[i + 2] = bw; d[i + 3] = 255;
                 }}
                 lCtx.putImageData(imgData, 0, 0);
                 ctx.drawImage(lCanvas, dx, dy);
             }} else {{
                 ctx.fillStyle = "#000000";
-                ctx.font = "900 32px Arial, Helvetica, sans-serif";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.fillText("MOSTACHO", W / 2, 46);
+                ctx.font = "900 72px Arial, Helvetica, sans-serif";
+                ctx.fillText("FRIMEX", W / 2, 105);
             }}
 
-            // 3. Nombre del cliente en negro puro, grande y centrado
+            // 2. NOMBRE DEL CLIENTE (subtítulo + principal grande)
             ctx.fillStyle = "#000000";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            const maxTextW = W - 28;
-            let fontSize = 36;
-            let lineas = ajustarTextoDosLineas(ctx, DATA.cliente, maxTextW, fontSize);
-            while (fontSize > 22 && (lineas.length > 2 || lineas.some(l => ctx.measureText(l).width > maxTextW))) {{
-                fontSize -= 2;
-                lineas = ajustarTextoDosLineas(ctx, DATA.cliente, maxTextW, fontSize);
-            }}
-            ctx.font = `900 ${{fontSize}}px Arial, Helvetica, sans-serif`;
-            if (lineas.length === 1) {{
-                ctx.fillText(lineas[0], W / 2, 138);
+            const maxTextW = W - 40;
+
+            if (DATA.cliente_dest) {{
+                const fsSub = fitFontSize(ctx, DATA.cliente_sub, maxTextW, 66, 36, "700");
+                ctx.font = `700 ${{fsSub}}px Arial, Helvetica, sans-serif`;
+                ctx.fillText(DATA.cliente_sub, W / 2, 260);
+
+                const fsDest = fitFontSize(ctx, DATA.cliente_dest, maxTextW, 118, 52, "900");
+                ctx.font = `900 ${{fsDest}}px Arial, Helvetica, sans-serif`;
+                ctx.fillText(DATA.cliente_dest, W / 2, 378);
             }} else {{
-                ctx.fillText(lineas[0], W / 2, 118);
-                ctx.fillText(lineas[1], W / 2, 118 + fontSize + 4);
+                const words = String(DATA.cliente_full || "").trim().split(/\\s+/).filter(Boolean);
+                if (words.length >= 3 && ctx.measureText(DATA.cliente_full).width > maxTextW * 0.75) {{
+                    const mid = Math.ceil(words.length / 2);
+                    const line1 = words.slice(0, mid).join(" ");
+                    const line2 = words.slice(mid).join(" ");
+                    const fs1 = fitFontSize(ctx, line1, maxTextW, 68, 36, "700");
+                    ctx.font = `700 ${{fs1}}px Arial, Helvetica, sans-serif`;
+                    ctx.fillText(line1, W / 2, 262);
+                    const fs2 = fitFontSize(ctx, line2, maxTextW, 108, 48, "900");
+                    ctx.font = `900 ${{fs2}}px Arial, Helvetica, sans-serif`;
+                    ctx.fillText(line2, W / 2, 374);
+                }} else {{
+                    const fsSingle = fitFontSize(ctx, DATA.cliente_full, maxTextW, 108, 48, "900");
+                    ctx.font = `900 ${{fsSingle}}px Arial, Helvetica, sans-serif`;
+                    ctx.fillText(DATA.cliente_full, W / 2, 330);
+                }}
             }}
 
-            // 4. Código de barras CODE128 en negro puro sobre blanco
+            // 3. CÓDIGO DE BARRAS ancho completo sin márgenes laterales desperdiciados
             if (typeof JsBarcode !== "undefined") {{
                 try {{
                     const bcCanvas = document.createElement("canvas");
@@ -1337,17 +1362,17 @@ def mostrar_popup_etiqueta_bluetooth(
                         format: "CODE128",
                         background: "#FFFFFF",
                         lineColor: "#000000",
-                        width: 3,
-                        height: 110,
+                        width: 5,
+                        height: 120,
                         displayValue: true,
-                        fontSize: 30,
+                        fontSize: 52,
                         fontOptions: "bold",
-                        font: "Arial",
-                        margin: 6,
-                        textMargin: 4
+                        font: "monospace",
+                        margin: 0,
+                        textMargin: 8
                     }});
-                    const maxBW = W - 24;
-                    const maxBH = 165;
+                    const maxBW = W - 28;
+                    const maxBH = 210;
                     const bRatio = Math.min(maxBW / bcCanvas.width, maxBH / bcCanvas.height);
                     const bw = Math.round(bcCanvas.width * bRatio);
                     const bh = Math.round(bcCanvas.height * bRatio);
@@ -1357,17 +1382,16 @@ def mostrar_popup_etiqueta_bluetooth(
                 }} catch (e) {{}}
             }} else {{
                 ctx.fillStyle = "#000000";
-                ctx.font = "900 32px Arial, Helvetica, sans-serif";
-                ctx.fillText(String(DATA.codigo || ""), W / 2, 275);
+                ctx.font = "900 58px monospace";
+                ctx.fillText(String(DATA.codigo || ""), W / 2, 580);
             }}
 
-            // 5. Exportar como PNG opaco de alta calidad
             const preview = document.getElementById("preview-img");
             if (preview) {{
                 preview.src = canvas.toDataURL("image/png");
             }}
             const st = document.getElementById("estado-render");
-            if (st) st.innerText = "Etiqueta lista · 40×30 mm (alta resolución)";
+            if (st) st.innerText = "40×30 mm · Sin márgenes · Alta resolución (945×709 px)";
             etiquetaLista = true;
         }}
 
@@ -1388,9 +1412,7 @@ def mostrar_popup_etiqueta_bluetooth(
         }}
 
         function imprimirEtiqueta() {{
-            if (!etiquetaLista) {{
-                iniciarRender(1);
-            }}
+            if (!etiquetaLista) iniciarRender(1);
             setTimeout(() => window.print(), 120);
         }}
 
@@ -1399,7 +1421,7 @@ def mostrar_popup_etiqueta_bluetooth(
     </body>
     </html>
     """
-    components.html(html_bt, height=320, scrolling=False)
+    components.html(html_bt, height=340, scrolling=False)
 
 
 def procesar_sincronizacion_offline():
