@@ -5,6 +5,7 @@ import re
 import threading
 import time
 import unicodedata
+import urllib.parse
 import zoneinfo
 from datetime import datetime, timezone
 import requests
@@ -1114,6 +1115,82 @@ def mostrar_popup_camara_escaner(modo_scan, ticket_id_fijo="", titulo_ctx=""):
 
 
 
+
+def generar_url_quick_printer_pago(
+    cliente,
+    codigo_cliente,
+    folio="",
+    monto_total=0.0,
+    abonado=0.0,
+    saldo_restante=0.0,
+    pagado=False,
+    dia="",
+    modalidad="",
+):
+    """Genera un enlace quickprinter:// en texto plano con código de barras del cliente."""
+    cli_txt = str(cliente or "CLIENTE").strip().upper()
+    cod_txt = str(codigo_cliente or "").strip().upper()
+    if not cod_txt:
+        cli_b = buscar_cliente_en_base(nombre=cli_txt)
+        cod_txt = str(cli_b.get("codigo", "") if cli_b else "").strip().upper()
+    if not cod_txt:
+        cod_txt = str(folio or "0000").strip().upper()
+
+    lineas = [
+        "<center><bold>MOSTACHO BOTANAS</bold></center>",
+        "<center>Comprobante de Pago</center>",
+        "--------------------------------",
+        f"Cliente: {cli_txt}",
+        f"Codigo: {cod_txt}",
+    ]
+    if folio:
+        lineas.append(f"Pedido: #{folio}")
+    if dia:
+        lineas.append(f"Dia: {dia}")
+    if modalidad:
+        lineas.append(f"Modalidad: {modalidad}")
+    lineas.append("--------------------------------")
+    if float(monto_total or 0.0) > 0:
+        lineas.append(f"Total: ${float(monto_total):,.2f}")
+        lineas.append(f"Abonado: ${float(abonado or 0.0):,.2f}")
+        if pagado:
+            lineas.append("<bold>ESTADO: PAGADO</bold>")
+        else:
+            lineas.append(f"<bold>RESTA: ${float(saldo_restante or 0.0):,.2f}</bold>")
+    else:
+        lineas.append("<bold>ESTADO: PAGADO</bold>" if pagado else "<bold>ESTADO: PENDIENTE</bold>")
+    lineas.extend([
+        "--------------------------------",
+        f"<center><bar>{cod_txt}</bar></center>",
+        f"<center>{cod_txt}</center>",
+        "<br><br><br>",
+    ])
+    texto_ticket = "<br>".join(lineas)
+    encoded_ticket = urllib.parse.quote(texto_ticket)
+    return f"quickprinter://print?data={encoded_ticket}"
+
+
+def generar_url_quick_printer_etiqueta(cliente, codigo_cliente, folio=""):
+    """Genera un enlace quickprinter:// para etiqueta de texto plano con código de barras del cliente."""
+    cli_txt = str(cliente or "CLIENTE").strip().upper()
+    cod_txt = str(codigo_cliente or "").strip().upper()
+    if not cod_txt:
+        cli_b = buscar_cliente_en_base(nombre=cli_txt)
+        cod_txt = str(cli_b.get("codigo", "") if cli_b else "").strip().upper()
+    if not cod_txt:
+        cod_txt = str(folio or "0000").strip().upper()
+    lineas = [
+        "<center><bold>MOSTACHO BOTANAS</bold></center>",
+        f"<center><bold>{cli_txt}</bold></center>",
+        f"<center><bar>{cod_txt}</bar></center>",
+        f"<center>{cod_txt}</center>",
+        "<br><br><br>",
+    ]
+    texto_ticket = "<br>".join(lineas)
+    encoded_ticket = urllib.parse.quote(texto_ticket)
+    return f"quickprinter://print?data={encoded_ticket}"
+
+
 @st.dialog("ETIQUETA 40×30 MM", width="medium")
 def mostrar_popup_etiqueta_bluetooth(
     ticket_id,
@@ -1224,6 +1301,7 @@ def mostrar_popup_etiqueta_bluetooth(
         </div>
         <div class="btns">
             <button class="btn-bt" onclick="imprimirBluetooth()">IMPRIMIR BLUETOOTH (40×30 MM)</button>
+            <button class="btn-qp" onclick="imprimirQuickPrinter()" style="background:#15803d; color:#fff;">IMPRIMIR CON QUICK PRINTER</button>
             <button class="btn-sys" onclick="window.print()">IMPRIMIR POR SISTEMA / PDF</button>
         </div>
         <div id="bt-status" class="status">{("Impresora guardada: " + impresora_guardada) if impresora_guardada else "Listo para conectar impresora Bluetooth"}</div>
@@ -1266,6 +1344,19 @@ def mostrar_popup_etiqueta_bluetooth(
             let offset = 0;
             chunks.forEach(a => {{ out.set(a, offset); offset += a.length; }});
             return out;
+        }}
+
+        function imprimirQuickPrinter() {{
+            const lineas = [
+                "<center><bold>MOSTACHO BOTANAS</bold></center>",
+                "<center><bold>" + DATA.cliente + "</bold></center>",
+                "<center><bar>" + DATA.codigo + "</bar></center>",
+                "<center>" + DATA.codigo + "</center>",
+                "<br><br><br>"
+            ];
+            const encodedText = encodeURIComponent(lineas.join("<br>"));
+            const url = "intent://#" + encodedText + "#Intent;scheme=quickprinter;package=pe.diegoveloper.printerserverapp;end;";
+            window.top.location.href = url;
         }}
 
         async function imprimirBluetooth() {{
@@ -4857,11 +4948,28 @@ def renderizar_aplicacion():
                                 if monto_tot_c > 0
                                 else '<span class="pro-pill-debe">PAGO PENDIENTE</span>'
                             )
+                            qp_url_c = generar_url_quick_printer_pago(
+                                cliente=ped_c["cliente"],
+                                codigo_cliente=ped_c.get("codigo_cliente", ""),
+                                folio=ped_c.get("folio", ""),
+                                monto_total=monto_tot_c,
+                                abonado=abonado_c,
+                                saldo_restante=restante_c,
+                                pagado=False,
+                                dia=ped_c.get("dia", ""),
+                                modalidad=ped_c.get("modalidad", ""),
+                            )
                             st.markdown(
                                 f'<div class="pro-debt-card">'
                                 f'<div style="display:flex; justify-content:space-between; align-items:center;">'
                                 f'<div style="font-size:15px; font-weight:900; color:#f8fafc;">{ped_c["cliente"]}</div>'
-                                f'<div style="display:flex; gap:6px;">{badge_saldo_html}<span class="pro-pill-dia">{ped_c["dia"]}</span></div>'
+                                f'<div style="display:flex; gap:6px; align-items:center;">'
+                                f'{badge_saldo_html}'
+                                f'<span class="pro-pill-dia">{ped_c["dia"]}</span>'
+                                f'<a href="{qp_url_c}" title="Imprimir ticket con Quick Printer" style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:8px; background:#0077ed; color:#ffffff; text-decoration:none;">'
+                                f'{svg_icon("printer", size=15, color="#ffffff").replace("margin-right:7px;", "margin-right:0;")}'
+                                f'</a>'
+                                f'</div>'
                                 f'</div>'
                                 f'<div style="font-size:11px; color:#94a3b8; margin-top:4px;">PEDIDO #{ped_c["folio"]} · TOTAL ${monto_tot_c:,.2f} · ABONADO ${abonado_c:,.2f}</div>'
                                 f'</div>',
@@ -4912,8 +5020,26 @@ def renderizar_aplicacion():
                         st.markdown(title_with_icon("PAGADOS", "check_circle", size=17, color="#22c55e", level="h4"), unsafe_allow_html=True)
                         for ped_ok in ya_cobrados:
                             tid_ok = ped_ok["ticket_id"]
+                            qp_url_ok = generar_url_quick_printer_pago(
+                                cliente=ped_ok["cliente"],
+                                codigo_cliente=ped_ok.get("codigo_cliente", ""),
+                                folio=ped_ok.get("folio", ""),
+                                monto_total=ped_ok.get("monto", 0.0),
+                                abonado=ped_ok.get("abonado", 0.0),
+                                saldo_restante=0.0,
+                                pagado=True,
+                                dia=ped_ok.get("dia", ""),
+                                modalidad=ped_ok.get("modalidad", ""),
+                            )
                             st.markdown(
-                                f'<div class="pro-debt-card paid"><div style="display:flex; justify-content:space-between;"><div style="font-size:14px; font-weight:900; color:#e2e8f0;">{ped_ok["cliente"]}</div><span class="pro-pill-pagado">✓ PAGADO</span></div></div>',
+                                f'<div class="pro-debt-card paid"><div style="display:flex; justify-content:space-between; align-items:center;">'
+                                f'<div style="font-size:14px; font-weight:900; color:#e2e8f0;">{ped_ok["cliente"]}</div>'
+                                f'<div style="display:flex; gap:6px; align-items:center;">'
+                                f'<span class="pro-pill-pagado">✓ PAGADO</span>'
+                                f'<a href="{qp_url_ok}" title="Imprimir ticket con Quick Printer" style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:#0077ed; color:#ffffff; text-decoration:none;">'
+                                f'{svg_icon("printer", size=14, color="#ffffff").replace("margin-right:7px;", "margin-right:0;")}'
+                                f'</a>'
+                                f'</div></div></div>',
                                 unsafe_allow_html=True,
                             )
                             if st.button(
