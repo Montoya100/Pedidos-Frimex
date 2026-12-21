@@ -290,6 +290,8 @@ def cargar_configuracion_sistema():
                     data["pin_admin_pagos"]
                 ).strip():
                     data["pin_admin_pagos"] = "7031"
+                if "impresora_bt_nombre" not in data:
+                    data["impresora_bt_nombre"] = ""
                 return data
         except Exception:
             pass
@@ -437,20 +439,6 @@ def obtener_base64_imagen(ruta_imagen):
 
 
 LOGO_URL = obtener_base64_imagen("logo.png")
-URL_LOGO_ETIQUETA = "https://raw.githubusercontent.com/Montoya100/Pedidos-Frimex/main/logo_etiqueta.png"
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def obtener_logo_etiqueta():
-    """Descarga el logo exclusivo para etiquetas/tickets y lo devuelve en base64 (con fallback a URL directa)."""
-    try:
-        resp = requests.get(URL_LOGO_ETIQUETA, timeout=5)
-        if resp.status_code == 200 and resp.content:
-            encoded = base64.b64encode(resp.content).decode()
-            return f"data:image/png;base64,{encoded}"
-    except Exception:
-        pass
-    return URL_LOGO_ETIQUETA
 
 def svg_icon(name, size=18, color="currentColor"):
     paths = {
@@ -568,6 +556,9 @@ def obtener_estado_global():
             config_guardada.get("pin_admin_pagos", "7031")
         ).strip()
         or "7031",
+        "impresora_bt_nombre": str(
+            config_guardada.get("impresora_bt_nombre", "")
+        ).strip(),
         "num_columnas": cols_saved,
         "dias_entrega_activos": config_guardada.get(
             "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
@@ -671,6 +662,9 @@ if "scanner_dialog_open" not in st.session_state:
 
 if "pedido_enfocado_escaner" not in st.session_state:
     st.session_state.pedido_enfocado_escaner = None
+
+if "abrir_popup_pedido_escaner" not in st.session_state:
+    st.session_state.abrir_popup_pedido_escaner = False
 
 if "cliente_editando_codigo" not in st.session_state:
     st.session_state.cliente_editando_codigo = None
@@ -1155,7 +1149,7 @@ def mostrar_popup_etiqueta_bluetooth(
         cliente_sub = cliente_upper
         cliente_dest = ""
 
-    logo_src = obtener_logo_etiqueta()
+    logo_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
 
     payload_js = json.dumps(
         {
@@ -3543,6 +3537,8 @@ def renderizar_aplicacion():
                 )
                 if ficha_res:
                     st.session_state.pedido_enfocado_escaner = ficha_res
+                    if mode_scan == "ENTREGAR":
+                        st.session_state.abrir_popup_pedido_escaner = True
                 if mode_scan == "CARGAR_A_RUTA":
                     st.session_state["ultimo_msg_escaner_ticket"] = (
                         tipo_res,
@@ -4707,6 +4703,12 @@ def renderizar_aplicacion():
                     st.error(txt_msg)
 
             ficha_activa_ruta = st.session_state.get("pedido_enfocado_escaner")
+            if ficha_activa_ruta:
+                renderizar_ficha_pedido_abierto(ficha_activa_ruta, recibos)
+                if st.session_state.get("abrir_popup_pedido_escaner", False):
+                    st.session_state.abrir_popup_pedido_escaner = False
+                    mostrar_popup_dueno_pedido_ruta(ficha_activa_ruta, recibos)
+
             dias_activos_rep = estado_global.get(
                 "dias_entrega_activos", ["MIÉRCOLES", "JUEVES", "VIERNES"]
             )
@@ -5090,12 +5092,15 @@ def renderizar_aplicacion():
     elif st.session_state.vista_local == "AJUSTES":
         st.markdown(title_with_icon("AJUSTES", "settings", size=20, color="#38bdf8", level="h3"), unsafe_allow_html=True)
 
-        tab_aj_pedido, tab_aj_clientes, tab_aj_tablero, tab_aj_sistema = st.tabs([
-            "Nuevo Pedido",
-            "Clientes (Supabase)",
-            "Tablero y Notas",
-            "Sistema y Equipo",
-        ])
+        tab_aj_pedido, tab_aj_clientes, tab_aj_tablero, tab_aj_impresora, tab_aj_sistema = (
+            st.tabs([
+                "Nuevo Pedido",
+                "Clientes (Supabase)",
+                "Tablero y Notas",
+                "Impresora",
+                "Sistema y Equipo",
+            ])
+        )
 
         # TAB 1: NUEVO PEDIDO CON BUSCADOR QUE AUTORELLENA
         with tab_aj_pedido:
@@ -5335,21 +5340,7 @@ def renderizar_aplicacion():
                         c_dia = c_item.get("dia_habitual", "") or "SIN DÍA"
                         c_mod = c_item.get("modalidad_habitual", "PEDIDO EN RUTA")
                         st.markdown(f"<div style='background:#121827; padding:8px 12px; border-radius:10px; margin-bottom:4px;'><span style='color:#38bdf8; font-weight:900; font-family:JetBrains Mono, monospace;'>{c_cod}</span> <span style='color:#ffffff; font-weight:800;'>{c_nom}</span><div style='font-size:10.5px; color:#94a3b8; margin-top:2px;'>{c_dia} · {c_mod}</div></div>", unsafe_allow_html=True)
-                        cc_p, cc_e, cc_d = st.columns(3)
-                        with cc_p:
-                            if st.button("ETIQUETA", key=f"btn_print_cli_{c_cod}", type="primary", use_container_width=True):
-                                mostrar_popup_etiqueta_bluetooth(
-                                    ticket_id=f"CLI_{c_cod}",
-                                    cliente=c_nom,
-                                    codigo_cli=c_cod,
-                                    folio=c_cod,
-                                    dia=c_dia,
-                                    modalidad=c_mod,
-                                    num_paquetes=1,
-                                    nota_cliente="",
-                                    hora_ticket="",
-                                    line_items=[],
-                                )
+                        cc_e, cc_d = st.columns(2)
                         with cc_e:
                             if st.button("EDITAR", key=f"btn_edit_cli_{c_cod}", use_container_width=True):
                                 st.session_state.cliente_editando_codigo = c_cod
@@ -5483,6 +5474,150 @@ def renderizar_aplicacion():
                     on_change=toggle_sonido_callback,
                 )
 
+        # TAB IMPRESORA: CONFIGURACIÓN Y PRUEBA DE IMPRESIÓN 40×30 MM
+        with tab_aj_impresora:
+            st.markdown(title_with_icon("IMPRESORA BLUETOOTH (ETIQUETA 40×30 MM)", "printer", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
+            col_imp1, col_imp2 = st.columns([0.52, 0.48])
+            with col_imp1:
+                with st.form("form_guardar_impresora_bt"):
+                    imp_actual = estado_global.get("impresora_bt_nombre", "")
+                    nueva_imp_txt = st.text_input(
+                        "Nombre de referencia de la impresora Bluetooth:",
+                        value=imp_actual,
+                        placeholder="Ej. MTP-2, MPT-II, PT-210...",
+                    )
+                    if st.form_submit_button("GUARDAR IMPRESORA", use_container_width=True):
+                        imp_clean = nueva_imp_txt.strip()
+                        estado_global["impresora_bt_nombre"] = imp_clean
+                        config_guardada["impresora_bt_nombre"] = imp_clean
+                        guardar_configuracion_sistema(config_guardada)
+                        disparar_sync(guardar_disco=False)
+                        st.toast("Impresora guardada")
+                        st.rerun()
+
+                st.caption(
+                    "Selecciona la impresora desde Chrome/Edge usando el botón de prueba. "
+                    "La etiqueta está configurada a 40×30 mm: logo centrado arriba, "
+                    "nombre del cliente en mayúsculas negritas al centro y código de barras abajo."
+                )
+
+            with col_imp2:
+                logo_test_src = LOGO_URL if LOGO_URL and LOGO_URL.startswith("data:image") else ""
+                logo_test_tag = (
+                    f'<img src="{logo_test_src}" alt="LOGO" style="max-height:24px; max-width:110px; object-fit:contain; filter:grayscale(100%) contrast(220%);" />'
+                    if logo_test_src
+                    else '<div style="font-size:11px; font-weight:900;">MOSTACHO</div>'
+                )
+                html_test_imp = f"""
+                <!DOCTYPE html>
+                <html>
+                <head>
+                <meta charset="utf-8">
+                <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+                <style>
+                    * {{ box-sizing: border-box; font-family: Arial, sans-serif; }}
+                    body {{ margin: 0; padding: 6px; background: transparent; color: #fff; }}
+                    .wrap {{ display:flex; flex-direction:column; align-items:center; }}
+                    .lbl {{
+                        width: 40mm; height: 30mm; background: #fff; color: #000;
+                        border: 1.5px solid #000; border-radius: 3px;
+                        padding: 1.8mm 2mm 1.5mm 2mm;
+                        display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+                        transform: scale(1.4); transform-origin: top center; margin-bottom: 15mm;
+                    }}
+                    .cli {{ font-size: 10px; font-weight: 900; text-transform: uppercase; text-align: center; }}
+                    #bc-test {{ width: 100%; max-height: 34px; height: auto; }}
+                    button {{
+                        width: 100%; padding: 10px; border-radius: 10px; border: none;
+                        background: #0077ed; color: #fff; font-weight: 900; font-size: 12.5px; cursor: pointer;
+                    }}
+                    #st-imp {{ margin-top: 6px; font-size: 11px; font-weight: 800; color: #7dd3fc; text-align: center; }}
+                </style>
+                </head>
+                <body>
+                    <div class="wrap">
+                        <div class="lbl">
+                            <div>{logo_test_tag}</div>
+                            <div class="cli">CLIENTE DE PRUEBA</div>
+                            <svg id="bc-test"></svg>
+                        </div>
+                        <button onclick="conectarYProbar()">CONECTAR Y HACER PRUEBA (40×30 MM)</button>
+                        <div id="st-imp">Listo para vincular impresora Bluetooth</div>
+                    </div>
+                    <script>
+                        try {{
+                            JsBarcode("#bc-test", "PRUEBA-01", {{
+                                format: "CODE128", width: 1.4, height: 22,
+                                displayValue: true, fontSize: 9, fontOptions: "bold", margin: 0
+                            }});
+                        }} catch (e) {{}}
+                        async function conectarYProbar() {{
+                            const st = document.getElementById('st-imp');
+                            if (!navigator.bluetooth) {{
+                                st.innerText = 'Usa Chrome o Edge para conectar Bluetooth';
+                                return;
+                            }}
+                            try {{
+                                st.innerText = 'Buscando dispositivos...';
+                                const device = await navigator.bluetooth.requestDevice({{
+                                    acceptAllDevices: true,
+                                    optionalServices: [
+                                        '000018f0-0000-1000-8000-00805f9b34fb',
+                                        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+                                        '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+                                    ]
+                                }});
+                                st.innerText = 'Conectando a ' + (device.name || 'Impresora') + '...';
+                                const server = await device.gatt.connect();
+                                const services = await server.getPrimaryServices();
+                                let writeChar = null;
+                                for (const svc of services) {{
+                                    const chars = await svc.getCharacteristics();
+                                    for (const ch of chars) {{
+                                        if (ch.properties.write || ch.properties.writeWithoutResponse) {{
+                                            writeChar = ch;
+                                            break;
+                                        }}
+                                    }}
+                                    if (writeChar) break;
+                                }}
+                                if (!writeChar) {{
+                                    st.innerText = 'No se encontró característica de escritura';
+                                    return;
+                                }}
+                                const enc = new TextEncoder();
+                                const chunks = [
+                                    new Uint8Array([0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]),
+                                    enc.encode("MOSTACHO BOTANAS\nCLIENTE DE PRUEBA\n"),
+                                    new Uint8Array([0x1B, 0x45, 0x00, 0x1D, 0x68, 52, 0x1D, 0x77, 2, 0x1D, 0x48, 2]),
+                                    new Uint8Array([0x1D, 0x6B, 73, 11]),
+                                    enc.encode("{{BPRUEBA-01"),
+                                    enc.encode("\n\n\n")
+                                ];
+                                let total = chunks.reduce((s, a) => s + a.length, 0);
+                                const out = new Uint8Array(total);
+                                let off = 0;
+                                chunks.forEach(a => {{ out.set(a, off); off += a.length; }});
+                                for (let i = 0; i < out.length; i += 100) {{
+                                    const slice = out.slice(i, i + 100);
+                                    if (writeChar.properties.writeWithoutResponse) {{
+                                        await writeChar.writeValueWithoutResponse(slice);
+                                    }} else {{
+                                        await writeChar.writeValue(slice);
+                                    }}
+                                }}
+                                st.innerText = 'Prueba enviada a: ' + (device.name || 'Impresora');
+                                st.style.color = '#4ade80';
+                            }} catch (err) {{
+                                st.innerText = 'Cancelado o error: ' + err.message;
+                                st.style.color = '#fca5a5';
+                            }}
+                        }}
+                    </script>
+                </body>
+                </html>
+                """
+                components.html(html_test_imp, height=255, scrolling=False)
 
         # TAB 4: SISTEMA Y EQUIPO
         with tab_aj_sistema:
