@@ -1407,15 +1407,15 @@ def mostrar_popup_etiqueta_bluetooth(
             ctx.save();
             ctx.translate(OFFSET_X_PX, 0);
 
-            // 1. LOGO arriba (compacto)
+            // 1. LOGO arriba (más compacto)
             const logoMaxW = W - 120;
-            const logoMaxH = 210;
+            const logoMaxH = 180;
             if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {{
                 const ratio = Math.min(logoMaxW / logoImg.naturalWidth, logoMaxH / logoImg.naturalHeight);
                 const dw = Math.round(logoImg.naturalWidth * ratio);
                 const dh = Math.round(logoImg.naturalHeight * ratio);
                 const dx = Math.round((W - dw) / 2);
-                const dy = 10;
+                const dy = 8;
 
                 const lCanvas = document.createElement("canvas");
                 lCanvas.width = dw;
@@ -1442,11 +1442,11 @@ def mostrar_popup_etiqueta_bluetooth(
                 ctx.fillStyle = "#000000";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.font = "900 105px Arial, Helvetica, sans-serif";
-                ctx.fillText("FRIMEX", W / 2, 115);
+                ctx.font = "900 100px Arial, Helvetica, sans-serif";
+                ctx.fillText("FRIMEX", W / 2, 98);
             }}
 
-            // 2. NOMBRE DEL CLIENTE (a la izquierda o centrado arriba)
+            // 2. NOMBRE DEL CLIENTE (menos espacio vertical)
             ctx.fillStyle = "#000000";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
@@ -1454,13 +1454,13 @@ def mostrar_popup_etiqueta_bluetooth(
             const fullText = String(DATA.cliente_full || "").trim();
 
             if (DATA.cliente_dest) {{
-                const fsSub = fitFontSize(ctx, DATA.cliente_sub, maxTextW, 120, 62, "800");
+                const fsSub = fitFontSize(ctx, DATA.cliente_sub, maxTextW, 110, 58, "800");
                 ctx.font = `800 ${{fsSub}}px Arial, Helvetica, sans-serif`;
-                ctx.fillText(DATA.cliente_sub, W / 2, 285);
+                ctx.fillText(DATA.cliente_sub, W / 2, 245);
 
-                const fsDest = fitFontSize(ctx, DATA.cliente_dest, maxTextW, 145, 70, "900");
+                const fsDest = fitFontSize(ctx, DATA.cliente_dest, maxTextW, 130, 64, "900");
                 ctx.font = `900 ${{fsDest}}px Arial, Helvetica, sans-serif`;
-                ctx.fillText(DATA.cliente_dest, W / 2, 405);
+                ctx.fillText(DATA.cliente_dest, W / 2, 345);
             }} else {{
                 const words = fullText.split(/\s+/).filter(Boolean);
                 if (fullText.length > 15) {{
@@ -1475,36 +1475,36 @@ def mostrar_popup_etiqueta_bluetooth(
                         line1 = fullText.slice(0, midChar);
                         line2 = fullText.slice(midChar);
                     }}
-                    const fs1 = fitFontSize(ctx, line1, maxTextW, 130, 64, "900");
+                    const fs1 = fitFontSize(ctx, line1, maxTextW, 120, 60, "900");
                     ctx.font = `900 ${{fs1}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(line1, W / 2, 285);
-                    const fs2 = fitFontSize(ctx, line2, maxTextW, 130, 64, "900");
+                    ctx.fillText(line1, W / 2, 245);
+                    const fs2 = fitFontSize(ctx, line2, maxTextW, 120, 60, "900");
                     ctx.font = `900 ${{fs2}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(line2, W / 2, 405);
+                    ctx.fillText(line2, W / 2, 345);
                 }} else {{
-                    const fsSingle = fitFontSize(ctx, fullText, maxTextW, 165, 78, "900");
+                    const fsSingle = fitFontSize(ctx, fullText, maxTextW, 150, 74, "900");
                     ctx.font = `900 ${{fsSingle}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(fullText, W / 2, 345);
+                    ctx.fillText(fullText, W / 2, 295);
                 }}
             }}
 
-            // 3. CÓDIGO QR ÚNICO DEL CLIENTE + TEXTO LEGIBLE DE SU CÓDIGO
-            const qrSize = 720;
+            // 3. CÓDIGO QR (más compacto) + CÓDIGO DEL CLIENTE CON MARGEN SEGURO
+            const qrSize = 620;
             const qrX = Math.round((W - qrSize) / 2);
-            const qrY = 485;
+            const qrY = 400;
 
             if (qrSource) {{
                 ctx.fillStyle = "#FFFFFF";
-                ctx.fillRect(qrX - 18, qrY - 18, qrSize + 36, qrSize + 36);
+                ctx.fillRect(qrX - 14, qrY - 14, qrSize + 28, qrSize + 28);
                 ctx.drawImage(qrSource, qrX, qrY, qrSize, qrSize);
             }}
 
-            // Código del cliente debajo del QR
+            // Código del cliente debajo del QR (subido de 1310 a 1135)
             ctx.fillStyle = "#000000";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.font = "900 105px monospace";
-            ctx.fillText(String(DATA.codigo || ""), W / 2, 1310);
+            ctx.font = "900 100px monospace";
+            ctx.fillText(String(DATA.codigo || ""), W / 2, 1135);
 
             ctx.restore();
 
@@ -1527,8 +1527,8 @@ def mostrar_popup_etiqueta_bluetooth(
                 try {{
                     new QRCode(hiddenDiv, {{
                         text: qrUrl,
-                        width: 720,
-                        height: 720,
+                        width: 620,
+                        height: 620,
                         colorDark: "#000000",
                         colorLight: "#FFFFFF",
                         correctLevel: QRCode.CorrectLevel.M
