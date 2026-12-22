@@ -3370,19 +3370,6 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
         if key_ver_recibo not in st.session_state:
             st.session_state[key_ver_recibo] = False
 
-        c_lbl_ojo, c_btn_ojo = st.columns([4, 1], vertical_alignment="center")
-        with c_lbl_ojo:
-            st.markdown(
-                f'<div style="font-size:11px; font-weight:900; color:#94a3b8; letter-spacing:0.8px;">'
-                f'{"RECIBO COMPLETO VISIBLE" if st.session_state[key_ver_recibo] else "MOSTRAR TOTAL Y RECIBO"}</div>',
-                unsafe_allow_html=True,
-            )
-        with c_btn_ojo:
-            ico_ojo = ":material/visibility_off:" if st.session_state[key_ver_recibo] else ":material/visibility:"
-            if st.button(ico_ojo, key=f"btn_ojo_{cod_u}", use_container_width=True, help="Mostrar u ocultar total en pesos y recibo completo"):
-                st.session_state[key_ver_recibo] = not st.session_state[key_ver_recibo]
-                st.rerun()
-
         mostrar_recibo = bool(st.session_state[key_ver_recibo])
         total_ticket = float(rec_m.get("total_money", 0.0) or 0.0)
 
@@ -3435,6 +3422,17 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
             f'</div>',
             unsafe_allow_html=True,
         )
+
+        ico_ojo = ":material/visibility_off:" if mostrar_recibo else ":material/visibility:"
+        lbl_ojo = "OCULTAR TOTAL Y RECIBO" if mostrar_recibo else "MOSTRAR RECIBO"
+        if st.button(
+            f"{ico_ojo} {lbl_ojo}",
+            key=f"btn_ojo_{cod_u}",
+            use_container_width=True,
+            help="Mostrar u ocultar el recibo completo",
+        ):
+            st.session_state[key_ver_recibo] = not st.session_state[key_ver_recibo]
+            st.rerun()
     else:
         titulo_no = nombre_base or f"CÓDIGO {cod_u}"
         st.markdown(
