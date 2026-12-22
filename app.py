@@ -1296,7 +1296,7 @@ def mostrar_popup_etiqueta_bluetooth(
             // 40×30 mm a ~1200 DPI (1890×1417 px) con espaciados compactos
             const W = 1890;
             const H = 1417;
-            const OFFSET_X_PX = Math.round((W / 40) * 3); // 3 mm hacia la derecha (~142 px)
+            const OFFSET_X_PX = Math.round((W / 40) * 1.5); // 1.5 mm hacia la derecha (~71 px)
             const canvas = document.createElement("canvas");
             canvas.width = W;
             canvas.height = H;
