@@ -1237,6 +1237,9 @@ def mostrar_popup_etiqueta_bluetooth(
 
     logo_src = LOGO_ETIQUETA_URL
 
+    # URL base de la app (se puede definir en secrets como APP_BASE_URL; si no, usa la URL actual del navegador)
+    app_base_url = str(st.secrets.get("APP_BASE_URL", "")).strip().rstrip("/")
+
     payload_js = json.dumps(
         {
             "cliente_sub": cliente_sub,
@@ -1244,6 +1247,7 @@ def mostrar_popup_etiqueta_bluetooth(
             "cliente_full": cliente_upper,
             "codigo": codigo_barras_val,
             "logo": logo_src,
+            "app_base_url": app_base_url,
         },
         ensure_ascii=False,
     )
@@ -1253,7 +1257,7 @@ def mostrar_popup_etiqueta_bluetooth(
     <html>
     <head>
     <meta charset="utf-8">
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
         * {{ box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }}
         html, body {{
@@ -1301,6 +1305,14 @@ def mostrar_popup_etiqueta_bluetooth(
             color: #475569;
             font-weight: 700;
         }}
+        #qr-hidden {{
+            position: fixed;
+            left: -9999px;
+            top: -9999px;
+            width: 600px;
+            height: 600px;
+            visibility: hidden;
+        }}
         @media print {{
             @page {{
                 size: 40mm 30mm;
@@ -1327,21 +1339,42 @@ def mostrar_popup_etiqueta_bluetooth(
                 display: block !important;
                 object-fit: contain !important;
             }}
-            .btn-sys, .hint {{ display: none !important; }}
+            .btn-sys, .hint, #qr-hidden {{ display: none !important; }}
         }}
     </style>
     </head>
     <body>
+        <div id="qr-hidden"></div>
         <div class="preview-box">
             <img id="preview-img" alt="Vista previa de etiqueta" />
         </div>
-        <button type="button" class="btn-sys" onclick="imprimirEtiqueta()">Imprimir etiqueta (40×30 mm)</button>
-        <div class="hint" id="estado-render">Generando etiqueta en alta calidad...</div>
+        <button type="button" class="btn-sys" onclick="imprimirEtiqueta()">Imprimir etiqueta QR (40×30 mm)</button>
+        <div class="hint" id="estado-render">Generando etiqueta QR en alta calidad...</div>
 
         <script>
         const DATA = {payload_js};
         let etiquetaLista = false;
         let dataUrlFinal = "";
+
+        function obtenerUrlQrCliente() {{
+            let base = String(DATA.app_base_url || "").trim();
+            if (!base) {{
+                try {{
+                    const parentUrl = new URL(window.parent.location.href);
+                    base = parentUrl.origin + parentUrl.pathname;
+                }} catch (e) {{
+                    base = window.location.origin + window.location.pathname;
+                }}
+            }}
+            const u = new URL(base);
+            u.searchParams.set("vista", "TICKETS");
+            u.searchParams.set("subtab", "RUTA");
+            u.searchParams.set("kds_scan_event", JSON.stringify({{
+                code: String(DATA.codigo || "").trim().toUpperCase(),
+                mode: "ENTREGAR"
+            }}));
+            return u.toString();
+        }}
 
         function fitFontSize(ctx, text, maxWidth, startSize, minSize, weight) {{
             let fs = startSize;
@@ -1353,11 +1386,11 @@ def mostrar_popup_etiqueta_bluetooth(
             return fs;
         }}
 
-        function dibujarEtiquetaCanvas(logoImg) {{
-            // 40×30 mm a ~1200 DPI (1890×1417 px) con espaciados compactos
+        function dibujarEtiquetaCanvas(logoImg, qrSource) {{
+            // 40×30 mm a ~1200 DPI (1890×1417 px)
             const W = 1890;
             const H = 1417;
-            const OFFSET_X_PX = Math.round((W / 40) * 1.5); // 1.5 mm hacia la derecha (~71 px)
+            const OFFSET_X_PX = Math.round((W / 40) * 1.5);
             const canvas = document.createElement("canvas");
             canvas.width = W;
             canvas.height = H;
@@ -1372,7 +1405,7 @@ def mostrar_popup_etiqueta_bluetooth(
 
             // 1. LOGO arriba (compacto)
             const logoMaxW = W - 120;
-            const logoMaxH = 250;
+            const logoMaxH = 210;
             if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {{
                 const ratio = Math.min(logoMaxW / logoImg.naturalWidth, logoMaxH / logoImg.naturalHeight);
                 const dw = Math.round(logoImg.naturalWidth * ratio);
@@ -1405,11 +1438,11 @@ def mostrar_popup_etiqueta_bluetooth(
                 ctx.fillStyle = "#000000";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.font = "900 115px Arial, Helvetica, sans-serif";
-                ctx.fillText("FRIMEX", W / 2, 130);
+                ctx.font = "900 105px Arial, Helvetica, sans-serif";
+                ctx.fillText("FRIMEX", W / 2, 115);
             }}
 
-            // 2. NOMBRE DEL CLIENTE (2 renglones si excede 15 caracteres, espaciado compacto)
+            // 2. NOMBRE DEL CLIENTE (a la izquierda o centrado arriba)
             ctx.fillStyle = "#000000";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
@@ -1417,15 +1450,15 @@ def mostrar_popup_etiqueta_bluetooth(
             const fullText = String(DATA.cliente_full || "").trim();
 
             if (DATA.cliente_dest) {{
-                const fsSub = fitFontSize(ctx, DATA.cliente_sub, maxTextW, 130, 68, "800");
+                const fsSub = fitFontSize(ctx, DATA.cliente_sub, maxTextW, 120, 62, "800");
                 ctx.font = `800 ${{fsSub}}px Arial, Helvetica, sans-serif`;
-                ctx.fillText(DATA.cliente_sub, W / 2, 330);
+                ctx.fillText(DATA.cliente_sub, W / 2, 285);
 
-                const fsDest = fitFontSize(ctx, DATA.cliente_dest, maxTextW, 160, 76, "900");
+                const fsDest = fitFontSize(ctx, DATA.cliente_dest, maxTextW, 145, 70, "900");
                 ctx.font = `900 ${{fsDest}}px Arial, Helvetica, sans-serif`;
-                ctx.fillText(DATA.cliente_dest, W / 2, 460);
+                ctx.fillText(DATA.cliente_dest, W / 2, 405);
             }} else {{
-                const words = fullText.split(/\\s+/).filter(Boolean);
+                const words = fullText.split(/\s+/).filter(Boolean);
                 if (fullText.length > 15) {{
                     let line1 = "";
                     let line2 = "";
@@ -1438,50 +1471,36 @@ def mostrar_popup_etiqueta_bluetooth(
                         line1 = fullText.slice(0, midChar);
                         line2 = fullText.slice(midChar);
                     }}
-                    const fs1 = fitFontSize(ctx, line1, maxTextW, 145, 70, "900");
+                    const fs1 = fitFontSize(ctx, line1, maxTextW, 130, 64, "900");
                     ctx.font = `900 ${{fs1}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(line1, W / 2, 330);
-                    const fs2 = fitFontSize(ctx, line2, maxTextW, 145, 70, "900");
+                    ctx.fillText(line1, W / 2, 285);
+                    const fs2 = fitFontSize(ctx, line2, maxTextW, 130, 64, "900");
                     ctx.font = `900 ${{fs2}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(line2, W / 2, 460);
+                    ctx.fillText(line2, W / 2, 405);
                 }} else {{
-                    const fsSingle = fitFontSize(ctx, fullText, maxTextW, 180, 84, "900");
+                    const fsSingle = fitFontSize(ctx, fullText, maxTextW, 165, 78, "900");
                     ctx.font = `900 ${{fsSingle}}px Arial, Helvetica, sans-serif`;
-                    ctx.fillText(fullText, W / 2, 395);
+                    ctx.fillText(fullText, W / 2, 345);
                 }}
             }}
 
-            // 3. CÓDIGO DE BARRAS Y CÓDIGO DEL CLIENTE (más compacto y pegado al nombre)
-            if (typeof JsBarcode !== "undefined") {{
-                try {{
-                    const bcCanvas = document.createElement("canvas");
-                    JsBarcode(bcCanvas, String(DATA.codigo || "0000"), {{
-                        format: "CODE128",
-                        background: "#FFFFFF",
-                        lineColor: "#000000",
-                        width: 7,
-                        height: 170,
-                        displayValue: true,
-                        fontSize: 92,
-                        fontOptions: "bold",
-                        font: "monospace",
-                        margin: 0,
-                        textMargin: 2
-                    }});
-                    const maxBW = W - 260;
-                    const maxBH = 520;
-                    const bRatio = Math.min(maxBW / bcCanvas.width, maxBH / bcCanvas.height);
-                    const bw = Math.round(bcCanvas.width * bRatio);
-                    const bh = Math.round(bcCanvas.height * bRatio);
-                    const bx = Math.round((W - bw) / 2);
-                    const by = 560;
-                    ctx.drawImage(bcCanvas, bx, by, bw, bh);
-                }} catch (e) {{}}
-            }} else {{
-                ctx.fillStyle = "#000000";
-                ctx.font = "900 110px monospace";
-                ctx.fillText(String(DATA.codigo || ""), W / 2, 820);
+            // 3. CÓDIGO QR ÚNICO DEL CLIENTE + TEXTO LEGIBLE DE SU CÓDIGO
+            const qrSize = 720;
+            const qrX = Math.round((W - qrSize) / 2);
+            const qrY = 485;
+
+            if (qrSource) {{
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fillRect(qrX - 18, qrY - 18, qrSize + 36, qrSize + 36);
+                ctx.drawImage(qrSource, qrX, qrY, qrSize, qrSize);
             }}
+
+            // Código del cliente debajo del QR
+            ctx.fillStyle = "#000000";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.font = "900 105px monospace";
+            ctx.fillText(String(DATA.codigo || ""), W / 2, 1310);
 
             ctx.restore();
 
@@ -1491,30 +1510,56 @@ def mostrar_popup_etiqueta_bluetooth(
                 preview.src = dataUrlFinal;
             }}
             const st = document.getElementById("estado-render");
-            if (st) st.innerText = "40×30 mm · Alta calidad (1890×1417 px · ~1200 DPI)";
+            if (st) st.innerText = "40×30 mm · QR único del cliente listo (~1200 DPI)";
             etiquetaLista = true;
         }}
 
+        function generarQrYRenderizar(logoImg) {{
+            const qrUrl = obtenerUrlQrCliente();
+            const hiddenDiv = document.getElementById("qr-hidden");
+            hiddenDiv.innerHTML = "";
+
+            if (typeof QRCode !== "undefined") {{
+                try {{
+                    new QRCode(hiddenDiv, {{
+                        text: qrUrl,
+                        width: 720,
+                        height: 720,
+                        colorDark: "#000000",
+                        colorLight: "#FFFFFF",
+                        correctLevel: QRCode.CorrectLevel.M
+                    }});
+                    setTimeout(() => {{
+                        const qrCanvas = hiddenDiv.querySelector("canvas");
+                        const qrImg = hiddenDiv.querySelector("img");
+                        dibujarEtiquetaCanvas(logoImg, qrCanvas || qrImg);
+                    }}, 80);
+                    return;
+                }} catch (e) {{}}
+            }}
+            dibujarEtiquetaCanvas(logoImg, null);
+        }}
+
         function iniciarRender(reintentos) {{
-            if (typeof JsBarcode === "undefined" && reintentos > 0) {{
+            if (typeof QRCode === "undefined" && reintentos > 0) {{
                 setTimeout(() => iniciarRender(reintentos - 1), 150);
                 return;
             }}
             if (DATA.logo) {{
                 const img = new Image();
                 img.crossOrigin = "anonymous";
-                img.onload = () => dibujarEtiquetaCanvas(img);
-                img.onerror = () => dibujarEtiquetaCanvas(null);
+                img.onload = () => generarQrYRenderizar(img);
+                img.onerror = () => generarQrYRenderizar(null);
                 img.src = DATA.logo;
             }} else {{
-                dibujarEtiquetaCanvas(null);
+                generarQrYRenderizar(null);
             }}
         }}
 
         function imprimirEtiqueta() {{
             if (!etiquetaLista || !dataUrlFinal) {{
                 iniciarRender(1);
-                setTimeout(imprimirEtiqueta, 200);
+                setTimeout(imprimirEtiqueta, 250);
                 return;
             }}
             const win = window.open("", "_blank", "width=480,height=360");
@@ -1528,7 +1573,7 @@ def mostrar_popup_etiqueta_bluetooth(
                 <html>
                 <head>
                     <meta charset="utf-8">
-                    <title>Etiqueta 40x30mm</title>
+                    <title>Etiqueta QR 40x30mm</title>
                     <style>
                         @page {{
                             size: 40mm 30mm;
