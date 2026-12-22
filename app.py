@@ -349,6 +349,10 @@ def cargar_configuracion_sistema():
                     data["pin_admin_pagos"]
                 ).strip():
                     data["pin_admin_pagos"] = "7031"
+                if "pin_acceso_qr" not in data or not str(
+                    data["pin_acceso_qr"]
+                ).strip():
+                    data["pin_acceso_qr"] = "0410"
                 if "impresora_bt_nombre" not in data:
                     data["impresora_bt_nombre"] = ""
                 return data
@@ -369,6 +373,7 @@ def cargar_configuracion_sistema():
         "sonido_nuevo_ticket": True,
         "clientes_base": cargar_clientes_permanentes_disco([]),
         "pin_admin_pagos": "7031",
+        "pin_acceso_qr": "0410",
     }
 
 
@@ -616,6 +621,10 @@ def obtener_estado_global():
             config_guardada.get("pin_admin_pagos", "7031")
         ).strip()
         or "7031",
+        "pin_acceso_qr": str(
+            config_guardada.get("pin_acceso_qr", "0410")
+        ).strip()
+        or "0410",
         "impresora_bt_nombre": str(
             config_guardada.get("impresora_bt_nombre", "")
         ).strip(),
@@ -1367,12 +1376,7 @@ def mostrar_popup_etiqueta_bluetooth(
                 }}
             }}
             const u = new URL(base);
-            u.searchParams.set("vista", "TICKETS");
-            u.searchParams.set("subtab", "RUTA");
-            u.searchParams.set("kds_scan_event", JSON.stringify({{
-                code: String(DATA.codigo || "").trim().toUpperCase(),
-                mode: "ENTREGAR"
-            }}));
+            u.searchParams.set("ver", String(DATA.codigo || "").trim().toUpperCase());
             return u.toString();
         }}
 
@@ -3294,10 +3298,144 @@ intervalo_fragmento = (
 
 
 @st.fragment(run_every=intervalo_fragmento)
+def renderizar_vista_publica_qr(codigo_ver, recibos):
+    """Vista pública de solo lectura cuando alguien escanea el QR con la cámara normal."""
+    cod_u = str(codigo_ver or "").strip().upper()
+    cli_base = buscar_cliente_en_base(codigo=cod_u)
+    nombre_base = cli_base.get("nombre", "").strip().upper() if cli_base else ""
+
+    matches = []
+    for idx_r, rec_r in enumerate(recibos or []):
+        tid_r = obtener_clave_unica_ticket(rec_r, idx_r)
+        cod_r = str(estado_global["codigos_clientes_tickets"].get(tid_r, "")).strip().upper()
+        cust_api = rec_r.get("customer_name") or (
+            rec_r.get("customer", {}).get("name")
+            if isinstance(rec_r.get("customer"), dict)
+            else ""
+        )
+        nom_r = (
+            estado_global["titulos_personalizados_tickets"].get(tid_r, "")
+            or str(cust_api or "").strip().upper()
+        )
+        fol_r = str(rec_r.get("receipt_number", "")).strip().upper()
+        if (
+            (cod_r and cod_r == cod_u)
+            or (nombre_base and nom_r == nombre_base)
+            or (nom_r == cod_u)
+            or (fol_r and fol_r == cod_u)
+        ):
+            matches.append((tid_r, rec_r, nom_r, fol_r))
+
+    st.markdown(
+        """
+        <style>
+        .pub-qr-wrap { max-width: 520px; margin: 14px auto 0 auto; padding: 0 6px; }
+        .pub-qr-card { background: #121827; border-radius: 20px; padding: 20px 18px; color: #f8fafc; margin-bottom: 12px; }
+        .pub-qr-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }
+        .pub-qr-item { background: #0b0f19; border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; font-size: 13.5px; font-weight: 800; color: #f8fafc; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown('<div class="pub-qr-wrap">', unsafe_allow_html=True)
+    st.markdown(
+        f'<div style="text-align:center; margin-bottom:14px;">'
+        f'<img src="{LOGO_URL}" style="height:44px; object-fit:contain;" alt="Logo">'
+        f'<div style="font-size:11px; font-weight:900; color:#94a3b8; letter-spacing:1px; margin-top:4px;">CONSULTA DE PEDIDO · {cod_u}</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    if matches:
+        # Priorizar pedidos pendientes de entrega
+        matches.sort(key=lambda m: 1 if m[0] in estado_global["entregas_ruta_tickets"] else 0)
+        tid_m, rec_m, nom_m, fol_m = matches[0]
+        cliente_lbl = nom_m or nombre_base or f"CLIENTE {cod_u}"
+        total_paq = int(estado_global["paquetes_tickets"].get(tid_m, 1))
+        cargados = int(estado_global["paquetes_cargados_tickets"].get(tid_m, 0))
+        ya_entregado = tid_m in estado_global["entregas_ruta_tickets"]
+        entregados = total_paq if ya_entregado else int(estado_global["paquetes_entregados_tickets"].get(tid_m, 0))
+        dia_lbl = estado_global["dias_entrega_tickets"].get(tid_m, "")
+        mod_lbl = estado_global["tipos_entrega_tickets"].get(tid_m, "PEDIDO EN RUTA")
+
+        if ya_entregado:
+            status_txt, status_bg = "✓ ENTREGADO", "#15803d"
+        elif cargados > 0:
+            status_txt, status_bg = "EN RUTA / CAMIONETA", "#ea580c"
+        else:
+            status_txt, status_bg = "EN PREPARACIÓN", "#0077ed"
+
+        items_html = []
+        for it in rec_m.get("line_items", []):
+            q = it.get("quantity", 1)
+            q_num = int(q) if float(q).is_integer() else q
+            nom_it = str(it.get("item_name", "Producto")).upper()
+            var = it.get("variant_name")
+            if not var or var == "Default":
+                var = it.get("option_values") or ""
+            if isinstance(var, list):
+                var = " / ".join([str(v.get("name") or v) for v in var if v])
+            v_str = f" ({var})" if var and var != "Default" and str(var).strip() else ""
+            items_html.append(
+                f'<div class="pub-qr-item"><span style="color:#38bdf8; font-family:JetBrains Mono, monospace;">{q_num}X</span> {nom_it}{v_str}</div>'
+            )
+
+        dia_chip = f'<span style="background:#1e3a8a; color:#bfdbfe; padding:3px 9px; border-radius:6px; font-size:10.5px; font-weight:800;">{dia_lbl}</span>' if dia_lbl else ""
+        st.markdown(
+            f'<div class="pub-qr-card">'
+            f'<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">'
+            f'<span class="pub-qr-badge" style="background:{status_bg}; color:#ffffff;">{status_txt}</span>'
+            f'{dia_chip}'
+            f'</div>'
+            f'<div style="font-size:21px; font-weight:900; color:#ffffff; line-height:1.2;">{cliente_lbl}</div>'
+            f'<div style="font-size:11.5px; font-weight:700; color:#94a3b8; margin:4px 0 12px 0;">PEDIDO #{fol_m or "S/N"} · {mod_lbl} · {total_paq} {"PAQUETE" if total_paq == 1 else "PAQUETES"}</div>'
+            f'<div style="font-size:11px; font-weight:900; color:#38bdf8; letter-spacing:0.5px; margin-bottom:6px;">ARTÍCULOS:</div>'
+            f'{"".join(items_html) if items_html else "<div class=pub-qr-item>Sin artículos detallados.</div>"}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        titulo_no = nombre_base or f"CÓDIGO {cod_u}"
+        st.markdown(
+            f'<div class="pub-qr-card" style="text-align:center;">'
+            f'<div style="font-size:18px; font-weight:900; color:#f8fafc; margin-bottom:6px;">{titulo_no}</div>'
+            f'<div style="font-size:13px; color:#94a3b8; font-weight:700;">No hay un pedido activo en este momento para este código.</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    # Acceso discreto para el equipo con PIN QR
+    with st.expander("ACCESO EQUIPO (PIN)"):
+        with st.form("form_pin_qr_publico", clear_on_submit=True):
+            pin_qr_in = st.text_input("PIN de equipo:", type="password", placeholder="••••")
+            if st.form_submit_button("ENTRAR AL PEDIDO", use_container_width=True):
+                pin_qr_real = str(estado_global.get("pin_acceso_qr", "0410")).strip()
+                if str(pin_qr_in).strip() == pin_qr_real:
+                    try:
+                        del st.query_params["ver"]
+                    except Exception:
+                        pass
+                    st.query_params["vista"] = "TICKETS"
+                    st.query_params["subtab"] = "RUTA"
+                    st.query_params["kds_scan_event"] = json.dumps({"code": cod_u, "mode": "ENTREGAR"})
+                    st.rerun()
+                else:
+                    st.error("PIN incorrecto.")
+
+    st.markdown('</div>', unsafe_allow_html=True)
+
+
 def renderizar_aplicacion():
     _ = estado_global["version_sync"]
 
     recibos = obtener_recibos_hoy()
+
+    # Si el QR se abrió desde la cámara normal (?ver=CODIGO), mostrar vista pública de solo lectura
+    ver_param = str(st.query_params.get("ver", "")).strip()
+    if ver_param:
+        renderizar_vista_publica_qr(ver_param, recibos)
+        return
     conteo_productos = {}
     infinitos_activos = set()
     urgentes_activos = estado_global["urgentes_activos"]
@@ -5731,6 +5869,24 @@ def renderizar_aplicacion():
                             guardar_configuracion_sistema(config_guardada)
                             st.session_state.pagos_admin_desbloqueado = False
                             st.toast("PIN actualizado")
+                            st.rerun()
+                        else:
+                            st.error("Mínimo 4 caracteres.")
+
+                st.markdown(title_with_icon("PIN ACCESO QR", "lock", size=17, color="#38bdf8", level="h4"), unsafe_allow_html=True)
+                with st.form("form_cambiar_pin_qr", clear_on_submit=True):
+                    nuevo_pin_qr = st.text_input(
+                        "Nuevo PIN QR (actual: configurable):", type="password", placeholder="••••"
+                    )
+                    if st.form_submit_button(
+                        "ACTUALIZAR PIN QR", use_container_width=True
+                    ):
+                        pin_qr_clean = str(nuevo_pin_qr).strip()
+                        if len(pin_qr_clean) >= 4:
+                            estado_global["pin_acceso_qr"] = pin_qr_clean
+                            config_guardada["pin_acceso_qr"] = pin_qr_clean
+                            guardar_configuracion_sistema(config_guardada)
+                            st.toast("PIN de acceso QR actualizado")
                             st.rerun()
                         else:
                             st.error("Mínimo 4 caracteres.")
