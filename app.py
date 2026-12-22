@@ -210,6 +210,65 @@ def upsert_pago_supabase(
     except Exception:
         return False
 
+def sincronizar_adeudos_desde_supabase(estado):
+    """Descarga adeudos/abonos desde Supabase y reconstruye tickets faltantes."""
+    rows = cargar_pagos_supabase()
+    if rows is None:
+        return None
+
+    ids_archivados = {
+        str(t.get("id", "")).strip()
+        for t in estado.get("tickets_archivados_pagos", [])
+    }
+    count_sync = 0
+
+    for rp in rows:
+        tid_rp = str(rp.get("ticket_id", "")).strip()
+        if not tid_rp:
+            continue
+        count_sync += 1
+
+        if rp.get("pagado"):
+            estado["pagos_ruta_tickets"].add(tid_rp)
+        else:
+            estado["pagos_ruta_tickets"].discard(tid_rp)
+
+        ab_val = float(rp.get("abonado") or 0.0)
+        if ab_val > 0:
+            estado["abonos_ruta_tickets"][tid_rp] = ab_val
+        else:
+            estado["abonos_ruta_tickets"].pop(tid_rp, None)
+
+        mt_val = float(rp.get("monto_total") or 0.0)
+        if mt_val > 0:
+            estado["montos_manuales_tickets"][tid_rp] = mt_val
+
+        cli_rp = str(rp.get("cliente") or "").strip().upper()
+        cod_rp = str(rp.get("codigo_cliente") or "").strip().upper()
+        dia_rp = str(rp.get("dia_entrega") or "").strip().upper()
+        folio_rp = str(rp.get("folio") or tid_rp).strip()
+
+        if cli_rp:
+            estado["titulos_personalizados_tickets"].setdefault(tid_rp, cli_rp)
+        if cod_rp:
+            estado["codigos_clientes_tickets"].setdefault(tid_rp, cod_rp)
+        if dia_rp:
+            estado["dias_entrega_tickets"].setdefault(tid_rp, dia_rp)
+
+        # Reconstruye el ticket en archivados para que aparezca en PAGOS tras reinicios
+        if tid_rp not in ids_archivados:
+            estado.setdefault("tickets_archivados_pagos", []).append({
+                "id": tid_rp,
+                "receipt_number": folio_rp,
+                "customer_name": cli_rp or f"PEDIDO #{folio_rp}",
+                "total_money": mt_val,
+                "line_items": [],
+                "es_manual": True,
+            })
+            ids_archivados.add(tid_rp)
+
+    return count_sync
+
 
 def guardar_clientes_permanentes_disco(lista_clientes):
     try:
@@ -521,7 +580,7 @@ def obtener_estado_global():
             if mt_val > 0 and tid_rp not in montos_manuales_init:
                 montos_manuales_init[tid_rp] = mt_val
 
-    return {
+    estado_init = {
         "_lock": threading.Lock(),
         "completados": set(op.get("completados", [])),
         "cantidades_al_completar": op.get("cantidades_al_completar", {}),
@@ -594,6 +653,8 @@ def obtener_estado_global():
         "ultimo_ping_sonido_id": 0,
         "version_sync": 0,
     }
+    sincronizar_adeudos_desde_supabase(estado_init)
+    return estado_init
 
 
 estado_global = obtener_estado_global()
@@ -5084,13 +5145,27 @@ def renderizar_aplicacion():
                             else:
                                 st.error("Contraseña incorrecta.")
             else:
-                col_hdr_p1, col_hdr_p2 = st.columns([0.74, 0.26])
+                col_hdr_p1, col_hdr_p2, col_hdr_p3 = st.columns([0.56, 0.22, 0.22])
                 with col_hdr_p1:
                     st.markdown(
                         f'<div class="pro-section-banner" style="margin-bottom:8px;"><h3 style="display:flex; align-items:center; margin: 0; font-size: 18px; font-weight: 900; color: #f8fafc;">{svg_icon("card", size=20, color="#60a5fa")}<span>PAGOS Y ABONOS</span></h3></div>',
                         unsafe_allow_html=True,
                     )
                 with col_hdr_p2:
+                    if st.button(
+                        "RECARGAR",
+                        key="btn_recargar_pagos_sb",
+                        type="primary",
+                        use_container_width=True,
+                    ):
+                        total_sb = sincronizar_adeudos_desde_supabase(estado_global)
+                        if total_sb is not None:
+                            disparar_sync()
+                            st.toast(f"Adeudos sincronizados ({total_sb})")
+                            st.rerun()
+                        else:
+                            st.error("No se pudo conectar a la tabla de pagos en Supabase.")
+                with col_hdr_p3:
                     if st.button(
                         "BLOQUEAR",
                         key="btn_bloquear_pagos_admin",
