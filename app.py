@@ -3366,6 +3366,26 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
         else:
             status_txt, status_bg = "EN PREPARACIÓN", "#0077ed"
 
+        key_ver_recibo = f"pub_qr_ver_recibo_{cod_u}"
+        if key_ver_recibo not in st.session_state:
+            st.session_state[key_ver_recibo] = False
+
+        c_lbl_ojo, c_btn_ojo = st.columns([4, 1], vertical_alignment="center")
+        with c_lbl_ojo:
+            st.markdown(
+                f'<div style="font-size:11px; font-weight:900; color:#94a3b8; letter-spacing:0.8px;">'
+                f'{"RECIBO COMPLETO VISIBLE" if st.session_state[key_ver_recibo] else "MOSTRAR TOTAL Y RECIBO"}</div>',
+                unsafe_allow_html=True,
+            )
+        with c_btn_ojo:
+            ico_ojo = ":material/visibility_off:" if st.session_state[key_ver_recibo] else ":material/visibility:"
+            if st.button(ico_ojo, key=f"btn_ojo_{cod_u}", use_container_width=True, help="Mostrar u ocultar total en pesos y recibo completo"):
+                st.session_state[key_ver_recibo] = not st.session_state[key_ver_recibo]
+                st.rerun()
+
+        mostrar_recibo = bool(st.session_state[key_ver_recibo])
+        total_ticket = float(rec_m.get("total_money", 0.0) or 0.0)
+
         items_html = []
         for it in rec_m.get("line_items", []):
             q = it.get("quantity", 1)
@@ -3377,8 +3397,27 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
             if isinstance(var, list):
                 var = " / ".join([str(v.get("name") or v) for v in var if v])
             v_str = f" ({var})" if var and var != "Default" and str(var).strip() else ""
-            items_html.append(
-                f'<div class="pub-qr-item"><span style="color:#38bdf8; font-family:JetBrains Mono, monospace;">{q_num}X</span> {nom_it}{v_str}</div>'
+            if mostrar_recibo:
+                monto_it = float(it.get("total_money", 0.0) or 0.0)
+                items_html.append(
+                    f'<div class="pub-qr-item" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">'
+                    f'<span><span style="color:#38bdf8; font-family:JetBrains Mono, monospace;">{q_num}X</span> {nom_it}{v_str}</span>'
+                    f'<span style="color:#e2e8f0; font-family:JetBrains Mono, monospace; white-space:nowrap;">${monto_it:,.2f}</span>'
+                    f'</div>'
+                )
+            else:
+                items_html.append(
+                    f'<div class="pub-qr-item"><span style="color:#38bdf8; font-family:JetBrains Mono, monospace;">{q_num}X</span> {nom_it}{v_str}</div>'
+                )
+
+        total_box_html = ""
+        if mostrar_recibo:
+            total_box_html = (
+                f'<div style="background:#0b0f19; border:1px solid #334155; border-radius:12px; padding:10px 14px; '
+                f'margin:0 0 12px 0; display:flex; justify-content:space-between; align-items:center;">'
+                f'<span style="font-size:12px; font-weight:800; color:#94a3b8; letter-spacing:0.5px;">TOTAL DEL TICKET</span>'
+                f'<span style="font-size:20px; font-weight:900; color:#4ade80; font-family:JetBrains Mono, monospace;">${total_ticket:,.2f}</span>'
+                f'</div>'
             )
 
         dia_chip = f'<span style="background:#1e3a8a; color:#bfdbfe; padding:3px 9px; border-radius:6px; font-size:10.5px; font-weight:800;">{dia_lbl}</span>' if dia_lbl else ""
@@ -3390,7 +3429,8 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
             f'</div>'
             f'<div style="font-size:21px; font-weight:900; color:#ffffff; line-height:1.2;">{cliente_lbl}</div>'
             f'<div style="font-size:11.5px; font-weight:700; color:#94a3b8; margin:4px 0 12px 0;">PEDIDO #{fol_m or "S/N"} · {mod_lbl} · {total_paq} {"PAQUETE" if total_paq == 1 else "PAQUETES"}</div>'
-            f'<div style="font-size:11px; font-weight:900; color:#38bdf8; letter-spacing:0.5px; margin-bottom:6px;">ARTÍCULOS:</div>'
+            f'{total_box_html}'
+            f'<div style="font-size:11px; font-weight:900; color:#38bdf8; letter-spacing:0.5px; margin-bottom:6px;">{"RECIBO / ARTÍCULOS:" if mostrar_recibo else "ARTÍCULOS:"}</div>'
             f'{"".join(items_html) if items_html else "<div class=pub-qr-item>Sin artículos detallados.</div>"}'
             f'</div>',
             unsafe_allow_html=True,
