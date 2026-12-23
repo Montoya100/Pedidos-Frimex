@@ -3333,6 +3333,11 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
         .pub-qr-card { background: #121827; border-radius: 20px; padding: 20px 18px; color: #f8fafc; margin-bottom: 12px; }
         .pub-qr-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }
         .pub-qr-item { background: #0b0f19; border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; font-size: 13.5px; font-weight: 800; color: #f8fafc; }
+        .pub-qr-total-general {
+            background: #0f2922; border: 1.5px solid #22c55e; border-radius: 16px;
+            padding: 14px 16px; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -3350,14 +3355,68 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
     if matches:
         # Priorizar pedidos pendientes de entrega
         matches.sort(key=lambda m: 1 if m[0] in estado_global["entregas_ruta_tickets"] else 0)
+
+        key_ver_recibo = f"pub_qr_ver_recibo_{cod_u}"
+        if key_ver_recibo not in st.session_state:
+            st.session_state[key_ver_recibo] = False
+        mostrar_recibo = bool(st.session_state[key_ver_recibo])
+
+        # Helper para obtener total real (API o manual)
+        def _total_de_pedido(tid_x, rec_x):
+            m_api = float(rec_x.get("total_money", 0.0) or 0.0)
+            m_man = float(estado_global["montos_manuales_tickets"].get(tid_x, 0.0) or 0.0)
+            return m_api if m_api > 0 else m_man
+
+        # Helper para armar el HTML de artículos de un pedido
+        def _html_articulos(rec_x, con_precios):
+            lista_html = []
+            for it in rec_x.get("line_items", []):
+                q = it.get("quantity", 1)
+                q_num = int(q) if float(q).is_integer() else q
+                nom_it = str(it.get("item_name", "Producto")).upper()
+                var = it.get("variant_name")
+                if not var or var == "Default":
+                    var = it.get("option_values") or ""
+                if isinstance(var, list):
+                    var = " / ".join([str(v.get("name") or v) for v in var if v])
+                v_str = f" ({var})" if var and var != "Default" and str(var).strip() else ""
+                if con_precios:
+                    monto_it = float(it.get("total_money", 0.0) or 0.0)
+                    lista_html.append(
+                        f'<div class="pub-qr-item" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">'
+                        f'<span><span style="color:#38bdf8; font-family:JetBrains Mono, monospace;">{q_num}X</span> {nom_it}{v_str}</span>'
+                        f'<span style="color:#e2e8f0; font-family:JetBrains Mono, monospace; white-space:nowrap;">${monto_it:,.2f}</span>'
+                        f'</div>'
+                    )
+                else:
+                    lista_html.append(
+                        f'<div class="pub-qr-item"><span style="color:#38bdf8; font-family:JetBrains Mono, monospace;">{q_num}X</span> {nom_it}{v_str}</div>'
+                    )
+            return "".join(lista_html) if lista_html else "<div class='pub-qr-item'>Sin artículos detallados.</div>"
+
+        # 0. Si hay 2+ pedidos y activó "MOSTRAR RECIBO", mostrar el TOTAL GENERAL unificado
+        if mostrar_recibo and len(matches) > 1:
+            total_general = sum(_total_de_pedido(t_id, r_obj) for t_id, r_obj, _, _ in matches)
+            st.markdown(
+                f'<div class="pub-qr-total-general">'
+                f'<div>'
+                f'<div style="font-size:11px; font-weight:900; color:#86efac; letter-spacing:0.6px;">TOTAL GENERAL ({len(matches)} PEDIDOS)</div>'
+                f'<div style="font-size:11px; font-weight:700; color:#bbf7d0; margin-top:2px;">Suma de todos los pedidos activos</div>'
+                f'</div>'
+                f'<span style="font-size:24px; font-weight:900; color:#4ade80; font-family:JetBrains Mono, monospace;">${total_general:,.2f}</span>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+        # 1. PEDIDO PRINCIPAL (completo y abierto)
         tid_m, rec_m, nom_m, fol_m = matches[0]
         cliente_lbl = nom_m or nombre_base or f"CLIENTE {cod_u}"
         total_paq = int(estado_global["paquetes_tickets"].get(tid_m, 1))
         cargados = int(estado_global["paquetes_cargados_tickets"].get(tid_m, 0))
         ya_entregado = tid_m in estado_global["entregas_ruta_tickets"]
-        entregados = total_paq if ya_entregado else int(estado_global["paquetes_entregados_tickets"].get(tid_m, 0))
         dia_lbl = estado_global["dias_entrega_tickets"].get(tid_m, "")
         mod_lbl = estado_global["tipos_entrega_tickets"].get(tid_m, "PEDIDO EN RUTA")
+        total_ticket = _total_de_pedido(tid_m, rec_m)
 
         if ya_entregado:
             status_txt, status_bg = "✓ ENTREGADO", "#15803d"
@@ -3366,43 +3425,12 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
         else:
             status_txt, status_bg = "EN PREPARACIÓN", "#0077ed"
 
-        key_ver_recibo = f"pub_qr_ver_recibo_{cod_u}"
-        if key_ver_recibo not in st.session_state:
-            st.session_state[key_ver_recibo] = False
-
-        mostrar_recibo = bool(st.session_state[key_ver_recibo])
-        total_ticket = float(rec_m.get("total_money", 0.0) or 0.0)
-
-        items_html = []
-        for it in rec_m.get("line_items", []):
-            q = it.get("quantity", 1)
-            q_num = int(q) if float(q).is_integer() else q
-            nom_it = str(it.get("item_name", "Producto")).upper()
-            var = it.get("variant_name")
-            if not var or var == "Default":
-                var = it.get("option_values") or ""
-            if isinstance(var, list):
-                var = " / ".join([str(v.get("name") or v) for v in var if v])
-            v_str = f" ({var})" if var and var != "Default" and str(var).strip() else ""
-            if mostrar_recibo:
-                monto_it = float(it.get("total_money", 0.0) or 0.0)
-                items_html.append(
-                    f'<div class="pub-qr-item" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">'
-                    f'<span><span style="color:#38bdf8; font-family:JetBrains Mono, monospace;">{q_num}X</span> {nom_it}{v_str}</span>'
-                    f'<span style="color:#e2e8f0; font-family:JetBrains Mono, monospace; white-space:nowrap;">${monto_it:,.2f}</span>'
-                    f'</div>'
-                )
-            else:
-                items_html.append(
-                    f'<div class="pub-qr-item"><span style="color:#38bdf8; font-family:JetBrains Mono, monospace;">{q_num}X</span> {nom_it}{v_str}</div>'
-                )
-
         total_box_html = ""
         if mostrar_recibo:
             total_box_html = (
                 f'<div style="background:#0b0f19; border:1px solid #334155; border-radius:12px; padding:10px 14px; '
                 f'margin:0 0 12px 0; display:flex; justify-content:space-between; align-items:center;">'
-                f'<span style="font-size:12px; font-weight:800; color:#94a3b8; letter-spacing:0.5px;">TOTAL DEL TICKET</span>'
+                f'<span style="font-size:12px; font-weight:800; color:#94a3b8; letter-spacing:0.5px;">TOTAL PEDIDO #{fol_m or "S/N"}</span>'
                 f'<span style="font-size:20px; font-weight:900; color:#4ade80; font-family:JetBrains Mono, monospace;">${total_ticket:,.2f}</span>'
                 f'</div>'
             )
@@ -3418,18 +3446,71 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
             f'<div style="font-size:11.5px; font-weight:700; color:#94a3b8; margin:4px 0 12px 0;">PEDIDO #{fol_m or "S/N"} · {mod_lbl} · {total_paq} {"PAQUETE" if total_paq == 1 else "PAQUETES"}</div>'
             f'{total_box_html}'
             f'<div style="font-size:11px; font-weight:900; color:#38bdf8; letter-spacing:0.5px; margin-bottom:6px;">{"RECIBO / ARTÍCULOS:" if mostrar_recibo else "ARTÍCULOS:"}</div>'
-            f'{"".join(items_html) if items_html else "<div class=pub-qr-item>Sin artículos detallados.</div>"}'
+            f'{_html_articulos(rec_m, mostrar_recibo)}'
             f'</div>',
             unsafe_allow_html=True,
         )
 
+        # 2. PEDIDOS ADICIONALES (tarjetas desplegables)
+        if len(matches) > 1:
+            st.markdown(
+                f'<div style="font-size:11px; font-weight:900; color:#a855f7; letter-spacing:0.6px; margin:12px 0 6px 4px;">'
+                f'OTROS PEDIDOS ACTIVOS ({len(matches) - 1})</div>',
+                unsafe_allow_html=True,
+            )
+            for idx_extra, (tid_e, rec_e, nom_e, fol_e) in enumerate(matches[1:], start=2):
+                paq_e = int(estado_global["paquetes_tickets"].get(tid_e, 1))
+                carg_e = int(estado_global["paquetes_cargados_tickets"].get(tid_e, 0))
+                ent_e = tid_e in estado_global["entregas_ruta_tickets"]
+                dia_e = estado_global["dias_entrega_tickets"].get(tid_e, "")
+                mod_e = estado_global["tipos_entrega_tickets"].get(tid_e, "PEDIDO EN RUTA")
+                tot_e = _total_de_pedido(tid_e, rec_e)
+
+                if ent_e:
+                    st_e_txt, st_e_bg = "✓ ENTREGADO", "#15803d"
+                elif carg_e > 0:
+                    st_e_txt, st_e_bg = "EN RUTA", "#ea580c"
+                else:
+                    st_e_txt, st_e_bg = "EN PREPARACIÓN", "#0077ed"
+
+                sufijo_tot = f" · ${tot_e:,.2f}" if mostrar_recibo else ""
+                lbl_card = f"PEDIDO {idx_extra} · #{fol_e or 'S/N'} · {paq_e} {'PAQ' if paq_e == 1 else 'PAQS'} · {st_e_txt}{sufijo_tot}"
+
+                with st.expander(lbl_card, expanded=False):
+                    dia_chip_e = f'<span style="background:#1e3a8a; color:#bfdbfe; padding:3px 9px; border-radius:6px; font-size:10px; font-weight:800;">{dia_e}</span>' if dia_e else ""
+                    total_box_e = ""
+                    if mostrar_recibo:
+                        total_box_e = (
+                            f'<div style="background:#0b0f19; border:1px solid #334155; border-radius:10px; padding:8px 12px; '
+                            f'margin:8px 0 10px 0; display:flex; justify-content:space-between; align-items:center;">'
+                            f'<span style="font-size:11px; font-weight:800; color:#94a3b8;">TOTAL PEDIDO #{fol_e or "S/N"}</span>'
+                            f'<span style="font-size:17px; font-weight:900; color:#4ade80; font-family:JetBrains Mono, monospace;">${tot_e:,.2f}</span>'
+                            f'</div>'
+                        )
+                    st.markdown(
+                        f'<div style="margin-bottom:8px;">'
+                        f'<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">'
+                        f'<span class="pub-qr-badge" style="background:{st_e_bg}; color:#ffffff;">{st_e_txt}</span>'
+                        f'{dia_chip_e}</div>'
+                        f'<div style="font-size:11px; font-weight:700; color:#94a3b8;">{mod_e} · {paq_e} {"PAQUETE" if paq_e == 1 else "PAQUETES"}</div>'
+                        f'{total_box_e}'
+                        f'{_html_articulos(rec_e, mostrar_recibo)}'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+
+        # 3. BOTÓN MOSTRAR / OCULTAR RECIBO
         ico_ojo = ":material/visibility_off:" if mostrar_recibo else ":material/visibility:"
-        lbl_ojo = "OCULTAR TOTAL Y RECIBO" if mostrar_recibo else "MOSTRAR RECIBO"
+        lbl_ojo = "OCULTAR TOTALES Y RECIBOS" if (mostrar_recibo and len(matches) > 1) else (
+            "OCULTAR TOTAL Y RECIBO" if mostrar_recibo else (
+                f"MOSTRAR RECIBOS ({len(matches)})" if len(matches) > 1 else "MOSTRAR RECIBO"
+            )
+        )
         if st.button(
             f"{ico_ojo} {lbl_ojo}",
             key=f"btn_ojo_{cod_u}",
             use_container_width=True,
-            help="Mostrar u ocultar el recibo completo",
+            help="Mostrar u ocultar los recibos y totales",
         ):
             st.session_state[key_ver_recibo] = not st.session_state[key_ver_recibo]
             st.rerun()
