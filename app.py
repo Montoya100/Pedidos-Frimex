@@ -2991,7 +2991,7 @@ st.markdown(
 
 
 # 4. API DE LOYVERSE
-@st.cache_data(ttl=5, show_spinner=False)
+@st.cache_data(ttl=2, show_spinner=False)
 def obtener_recibos_hoy_cached(created_at_min_str):
     url = "https://api.loyverse.com/v1.0/receipts"
     params = {"created_at_min": created_at_min_str, "limit": 250}
@@ -3297,7 +3297,6 @@ intervalo_fragmento = (
 )
 
 
-@st.fragment(run_every=intervalo_fragmento)
 def renderizar_vista_publica_qr(codigo_ver, recibos):
     """Vista pública de solo lectura cuando alguien escanea el QR con la cámara normal."""
     cod_u = str(codigo_ver or "").strip().upper()
@@ -3545,6 +3544,7 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
     st.markdown('</div>', unsafe_allow_html=True)
 
 
+@st.fragment(run_every=intervalo_fragmento)
 def renderizar_aplicacion():
     _ = estado_global["version_sync"]
 
