@@ -1566,48 +1566,7 @@ def mostrar_popup_etiqueta_bluetooth(
                 setTimeout(imprimirEtiqueta, 250);
                 return;
             }}
-            const win = window.open("", "_blank", "width=480,height=360");
-            if (!win) {{
-                window.print();
-                return;
-            }}
-            win.document.open();
-            win.document.write(`
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset="utf-8">
-                    <title>Etiqueta QR 40x30mm</title>
-                    <style>
-                        @page {{
-                            size: 40mm 30mm;
-                            margin: 0mm;
-                        }}
-                        * {{ box-sizing: border-box; }}
-                        html, body {{
-                            margin: 0;
-                            padding: 0;
-                            width: 40mm;
-                            height: 30mm;
-                            overflow: hidden;
-                            background: #ffffff;
-                            -webkit-print-color-adjust: exact;
-                            print-color-adjust: exact;
-                        }}
-                        img {{
-                            width: 40mm;
-                            height: 30mm;
-                            display: block;
-                            object-fit: contain;
-                        }}
-                    </style>
-                </head>
-                <body>
-                    <img src="${{dataUrlFinal}}" onload="setTimeout(() => {{ window.print(); window.close(); }}, 150);" />
-                </body>
-                </html>
-            `);
-            win.document.close();
+            window.print();
         }}
 
         iniciarRender(15);
