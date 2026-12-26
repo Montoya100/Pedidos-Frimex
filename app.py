@@ -504,6 +504,11 @@ def obtener_base64_imagen(ruta_imagen):
 
 LOGO_URL = obtener_base64_imagen("logo.png")
 LOGO_ETIQUETA_URL = "https://raw.githubusercontent.com/Montoya100/Pedidos-Frimex/main/logo_etiqueta.png"
+LOGO_ETIQUETA_B64 = (
+    obtener_base64_imagen("logo_etiqueta.png")
+    if os.path.exists("logo_etiqueta.png")
+    else LOGO_ETIQUETA_URL
+)
 
 def svg_icon(name, size=18, color="currentColor"):
     paths = {
@@ -743,6 +748,12 @@ if "popup_pedido_escaner_data" not in st.session_state:
 if "cliente_editando_codigo" not in st.session_state:
     st.session_state.cliente_editando_codigo = None
 
+if "print_modal_abierto" not in st.session_state:
+    st.session_state.print_modal_abierto = False
+
+if "ultima_version_vista" not in st.session_state:
+    st.session_state.ultima_version_vista = estado_global["version_sync"]
+
 
 def abrir_modal_escaner(mode, ticket_id="", titulo=""):
     st.session_state.scanner_modal_config = {
@@ -761,6 +772,7 @@ def cerrar_modal_escaner():
 def cambiar_vista_principal(nueva_vista):
     if nueva_vista in VISTAS_VALIDAS:
         cerrar_modal_escaner()
+        st.session_state.print_modal_abierto = False
         st.session_state.vista_local = nueva_vista
         st.query_params["vista"] = nueva_vista
         if nueva_vista == "TICKETS":
@@ -772,6 +784,7 @@ def cambiar_vista_principal(nueva_vista):
 def cambiar_subtab_tickets(nueva_subtab):
     if nueva_subtab in SUBTABS_TICKETS_VALIDAS:
         cerrar_modal_escaner()
+        st.session_state.print_modal_abierto = False
         st.session_state.vista_local = "TICKETS"
         st.session_state.subtab_tickets_local = nueva_subtab
         st.query_params["vista"] = "TICKETS"
@@ -1244,7 +1257,7 @@ def mostrar_popup_etiqueta_bluetooth(
         cliente_sub = cliente_upper
         cliente_dest = ""
 
-    logo_src = LOGO_ETIQUETA_URL
+    logo_src = LOGO_ETIQUETA_B64
 
     # URL base de la app (se puede definir en secrets como APP_BASE_URL; si no, usa la URL actual del navegador)
     app_base_url = str(st.secrets.get("APP_BASE_URL", "")).strip().rstrip("/")
@@ -1566,7 +1579,28 @@ def mostrar_popup_etiqueta_bluetooth(
                 setTimeout(imprimirEtiqueta, 250);
                 return;
             }}
-            window.print();
+            const win = window.open("", "_blank");
+            if (!win) {{
+                window.print();
+                return;
+            }}
+            win.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="utf-8">
+                    <style>
+                        @page {{ size: 40mm 30mm; margin: 0; }}
+                        html, body {{ margin: 0; padding: 0; width: 40mm; height: 30mm; overflow: hidden; }}
+                        img {{ width: 40mm; height: 30mm; display: block; object-fit: contain; }}
+                    </style>
+                </head>
+                <body>
+                    <img src="${{dataUrlFinal}}" onload="setTimeout(()=>{{window.print(); window.close();}}, 150);" />
+                </body>
+                </html>
+            `);
+            win.document.close();
         }}
 
         iniciarRender(15);
@@ -1575,6 +1609,9 @@ def mostrar_popup_etiqueta_bluetooth(
     </html>
     """
     components.html(html_bt, height=340, scrolling=False)
+    if st.button("CERRAR ETIQUETA", key=f"btn_close_prn_{ticket_id}", use_container_width=True):
+        st.session_state.print_modal_abierto = False
+        st.rerun()
 
 
 
@@ -3503,7 +3540,7 @@ def renderizar_vista_publica_qr(codigo_ver, recibos):
     st.markdown('</div>', unsafe_allow_html=True)
 
 
-@st.fragment(run_every=intervalo_fragmento)
+@st.fragment(run_every=None)
 def renderizar_aplicacion():
     _ = estado_global["version_sync"]
 
@@ -4647,6 +4684,7 @@ def renderizar_aplicacion():
                                     key=f"btn_print_ticket_{ticket_id}",
                                     use_container_width=True,
                                 ):
+                                    st.session_state.print_modal_abierto = True
                                     mostrar_popup_etiqueta_bluetooth(
                                         ticket_id=ticket_id,
                                         cliente=titulo_principal,
@@ -5787,6 +5825,7 @@ def renderizar_aplicacion():
                                 st.rerun()
                         with cc_p:
                             if st.button("ETIQUETA", key=f"btn_print_cli_{c_cod}", use_container_width=True):
+                                st.session_state.print_modal_abierto = True
                                 mostrar_popup_etiqueta_bluetooth(
                                     ticket_id=f"CLI_{c_cod}",
                                     cliente=c_nom,
@@ -6206,4 +6245,23 @@ def renderizar_aplicacion():
     )
 
 
+@st.fragment(run_every=5)
+def vigilar_cambios_silencioso():
+    # No interrumpir si hay un modal abierto
+    if st.session_state.get("scanner_modal_config") or st.session_state.get("print_modal_abierto"):
+        return
+
+    # 1. Cambios internos (notas, manuales, completados, pagos, clientes, ajustes)
+    if estado_global["version_sync"] != st.session_state.ultima_version_vista:
+        st.session_state.ultima_version_vista = estado_global["version_sync"]
+        st.rerun()
+
+    # 2. Pedidos nuevos que lleguen desde Loyverse
+    recibos_check = obtener_recibos_hoy()
+    ids_check = {obtener_clave_unica_ticket(r, i) for i, r in enumerate(recibos_check)}
+    if estado_global["ids_recibos_conocidos"] is not None and ids_check != estado_global["ids_recibos_conocidos"]:
+        st.rerun()
+
+
 renderizar_aplicacion()
+vigilar_cambios_silencioso()
